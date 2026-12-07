@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Το ισόγειο</title>
+<style>
+:root{--ink:#2b2622;--paper:#f4efe7;--line:#d9cfc1;--accent:#8a5a3c;--mute:#6f655b;--hud:150px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#e9e3d8;color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;overflow:hidden;overscroll-behavior:none}
+#stage{position:fixed;inset:0}
+canvas#c{display:block;width:100%;height:100%;touch-action:none}
+#plan{position:absolute;inset:0;background:var(--paper);display:none;overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--hud) + 18px) 24px 110px}
+#plan.on{display:block}
+#plan .wrap{max-width:860px;margin:0 auto}
+#plan svg{width:100%;height:auto;display:block}
+.info h2{font-size:15px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 10px;color:var(--accent);font-weight:600}
+.info table{border-collapse:collapse;width:100%;margin:0 0 22px}
+.info td{padding:7px 0;border-bottom:1px solid var(--line)}
+.info td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.info ul{margin:0 0 22px;padding-left:18px}
+.info li{margin:0 0 8px}
+.info .note{color:var(--mute);font-size:14px}
+.info .lead{margin:-4px 0 14px;font-weight:600}
+.info ul.pc{list-style:none;padding:0}
+.info ul.pc b{display:inline-block;width:16px;color:var(--accent)}
+.bar{display:flex;gap:6px;align-items:center;padding:6px;background:rgba(250,247,242,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(60,45,30,.14);border-radius:14px;box-shadow:0 6px 24px rgba(40,30,20,.14)}
+.scroll{overflow-x:auto;scrollbar-width:none;max-width:100%}
+.scroll::-webkit-scrollbar{display:none}
+.scroll>button{flex:0 0 auto;white-space:nowrap}
+#hudTop{position:absolute;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) 10px 0;display:flex;flex-direction:column;gap:8px;align-items:flex-start;pointer-events:none}
+#hudTop>*{pointer-events:auto}
+#top{width:100%;max-width:560px}
+.brand{font-weight:700;letter-spacing:.01em;padding:0 8px 0 8px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbl{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);padding:0 6px 0 8px;flex:0 0 auto}
+#lays{width:100%;max-width:560px}#lays button{flex:1 1 0;font-weight:700;font-size:18px;padding:8px 0}#desc b{display:block;font-size:16px}
+#desc{background:rgba(43,38,34,.82);color:#fff;border-radius:10px;padding:6px 12px;font-size:14px;max-width:100%}
+#hudBot{position:absolute;left:0;right:0;bottom:0;padding:0 10px calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:center;pointer-events:none}
+#hudBot>*{pointer-events:auto}
+#zoom{position:absolute;right:10px;top:50%;transform:translateY(-50%);flex-direction:column}
+#zoom button{width:48px;height:48px;padding:0;font-size:26px;line-height:1;font-weight:500}
+button{font:inherit;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+button:hover{background:rgba(138,90,60,.10)}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#nav{width:100%;max-width:440px}#nav button{flex:1 1 0;border-color:rgba(60,45,30,.25);font-weight:600}
+#hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(43,38,34,.88);color:#fff;border-radius:16px;padding:16px 20px;text-align:center;max-width:min(320px,calc(100% - 40px));pointer-events:none;transition:opacity .5s;font-size:16px}
+#hint b{display:block;font-size:18px;margin-bottom:6px}
+#hint.off{opacity:0}
+.sheet{position:absolute;top:10px;right:10px;bottom:auto;width:340px;max-height:calc(100% - 20px);overflow:auto;background:rgba(250,247,242,.97);border:1px solid rgba(60,45,30,.16);border-radius:16px;box-shadow:0 12px 40px rgba(40,30,20,.22);padding:14px 16px 18px;display:none}
+.sheet.on{display:block}
+.sheet header{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}
+.sheet header b{font-size:18px}
+.sheet h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:16px 0 4px;font-weight:600}
+.sheet p{margin:0 0 8px;color:var(--mute);font-size:14px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border-color:rgba(60,45,30,.22);flex:1 1 auto}
+.sheet .row{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:4px}
+.sheet output{font-variant-numeric:tabular-nums;font-weight:700;font-size:18px}
+.sheet input[type=range]{width:100%;height:36px;accent-color:var(--accent)}
+body.plan #zoom,body.plan #hint,body.plan .only3d{display:none}
+@media(max-width:820px){#plan{padding-left:14px;padding-right:14px}
+  .sheet{top:auto;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));width:auto;max-height:calc(100% - var(--hud) - 96px);border-radius:18px}
+  #zoom{top:auto;bottom:calc(84px + env(safe-area-inset-bottom));transform:none}
+  .brand{display:none}#top>button{flex:1 1 0}}
+body.bld #lays,body.bld #desc{display:none}
+.sheet{bottom:86px;max-height:calc(100% - 106px)}
+@media(max-width:820px){.sheet{bottom:calc(76px + env(safe-area-inset-bottom));max-height:calc(100% - var(--hud) - 96px)}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div id="plan"></div>
+  <div id="hudTop">
+    <div class="bar" id="top">
+      <button id="tB" aria-pressed="false">Κτίριο</button>
+      <button id="t3d" aria-pressed="true">Διαμέρισμα</button>
+      <button id="t2d" aria-pressed="false">Κάτοψη</button>
+    </div>
+    <div class="bar" id="lays"><span class="lbl">Πρόταση</span><button data-l="A" aria-pressed="true">Α</button><button data-l="B" aria-pressed="false">Β</button><button data-l="C" aria-pressed="false">Γ</button><button data-l="D" aria-pressed="false">Δ</button><button data-l="E" aria-pressed="false">Ε</button></div>
+    <div id="desc"></div>
+  </div>
+  <div class="bar" id="zoom"><button id="zIn" aria-label="Πιο κοντά">+</button><button id="zOut" aria-label="Πιο μακριά">−</button></div>
+  <div id="hint"><b id="hintT"></b><span id="hintB"></span></div>
+  <div class="sheet" id="sheet" role="dialog" aria-label="Επιλογές">
+    <header><b>Επιλογές</b><button data-close>Κλείσιμο</button></header>
+    <h3>Τραπέζι</h3>
+    <div class="seg" id="oTable"><button data-tb="0" aria-pressed="true">Ορθογώνιο</button><button data-tb="1" aria-pressed="false">Στρογγυλό</button></div>
+    <div class="only3d">
+    <h3>Ήλιος</h3>
+    <div class="row"><label for="hr">Ώρα</label><output id="hrOut">16:00</output></div>
+    <input id="hr" type="range" min="6" max="20" step="0.25" value="16">
+    <div class="seg" id="sun"><button data-s="0" aria-pressed="true">Καλοκαίρι</button><button data-s="1" aria-pressed="false">Άνοιξη</button><button data-s="2" aria-pressed="false">Χειμώνας</button></div>
+    </div>
+  </div>
+  <div class="sheet info" id="info" role="dialog" aria-label="Πληροφορίες">
+    <header><b>Πληροφορίες</b><button data-close>Κλείσιμο</button></header>
+    <div id="infoBody"></div>
+  </div>
+  <div id="hudBot"><div class="bar" id="nav"><button id="bOpt" aria-pressed="false">Επιλογές</button><button id="bInfo" aria-pressed="false">Πληροφορίες</button></div></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script>
+'use strict';
+/* ───────────────────────── Μετρήσεις ─────────────────────────
+   Μονάδα: μέτρο. x = 0 στην εσωτερική παρειά του τοίχου προς το κλιμακοστάσιο, +x προς τη μεσοτοιχία (ΝΑ).
+   z = 0 στην εσωτερική παρειά του τοίχου προς τη Μεγ. Αλεξάνδρου, +z προς τον κήπο (ΝΔ).
+   Από την άδεια: πλάτος 7,60 από το κλιμακοστάσιο ως την έξω παρειά της μεσοτοιχίας → 7,35 × 7,65 εσωτερικά, κτίριο 14,85, κλιμακοστάσιο 3,00 × 2,32 έξω από την πρόσοψη,
+   πίσω μπαλκόνι 1,75. Οικόπεδο: δορυφορική σε γνωστή κλίμακα (17,4 px/m), στραμμένη στους άξονες του κτιρίου. */
+const W=7.35, D=7.65, NX=1.95, NZ=4.75, HC=2.80, T=0.25, CUT=1.15;
+const BX0=-8.45, BX1=7.60, BZ0=-0.25, BZ1=7.90;           // περίγραμμα κτιρίου
+const TX0=-3.00, TX1=0, TZ0=-2.57;                     // πύργος κλιμακοστασίου
+const zFence=x=>-5.44+0.19*x, zKerb=x=>zFence(x)-2.4;       // μάντρα πρόσοψης, κράσπεδο (η οδός είναι λοξή ~11°)
+const xLeft=z=>-12.5+0.088*z;                              // μάντρα προς τον πλαϊνό δρόμο
+const xRight=z=>z<9.65?BX1:BX1+0.16*(z-9.65);              // όριο προς τον γείτονα
+const ZR=31.5;                                             // πίσω μάντρα
+const NORTH=[-0.726,-0.689], EAST=[0.689,-0.726];          // βορράς / ανατολή στο επίπεδο x,z
+
+let low=false, full=false, hour=16, season=0, view='apt', lay='A';
+
+/* ───────────────────────── Σκηνή ───────────────────────── */
+const canvas=document.getElementById('c');
+const R=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+const PHONE=matchMedia('(pointer:coarse)').matches;R.setPixelRatio(Math.min(devicePixelRatio,PHONE?1.5:2));
+R.outputEncoding=THREE.sRGBEncoding; R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=0.9;
+R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap; R.physicallyCorrectLights=false;
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(42,1,0.1,400);
+const ctl=new THREE.OrbitControls(cam,canvas);
+ctl.enableDamping=true; ctl.dampingFactor=0.08; ctl.maxPolarAngle=Math.PI*0.495; ctl.minDistance=0.4; ctl.maxDistance=110;
+{const pm=new THREE.PMREMGenerator(R); scene.environment=pm.fromScene(new THREE.RoomEnvironment(),0.04).texture;}
+const ENV=0.22;
+const hemi=new THREE.HemisphereLight(0xdfe9f5,0x8f8672,0.62); scene.add(hemi);
+const sunL=new THREE.DirectionalLight(0xfff1dc,2.4); sunL.castShadow=true;
+sunL.shadow.mapSize.set(PHONE?2048:4096,PHONE?2048:4096); sunL.shadow.bias=-0.00025; sunL.shadow.normalBias=0.03;
+Object.assign(sunL.shadow.camera,{left:-34,right:34,top:34,bottom:-34,near:1,far:160}); sunL.shadow.camera.updateProjectionMatrix();
+scene.add(sunL,sunL.target); sunL.target.position.set(0,0,9);
+const inL=[[1.7,1.5],[5.4,1.2],[5.3,4.6],[2.6,6.2],[1.8,4]].map(p=>{const l=new THREE.PointLight(0xffe6c4,0.0,7,2);l.position.set(p[0],2.45,p[1]);scene.add(l);return l});
+
+/* ───────────────────────── Υφές ───────────────────────── */
+let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function tex(n,draw,size){const c=document.createElement('canvas');c.width=c.height=n;draw(c.getContext('2d'),n);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=R.capabilities.getMaxAnisotropy();
+  if(size)t.repeat.set(1/size,1/size);return t}
+const speck=(g,n,k,cols,r=1.2)=>{for(let i=0;i<k;i++){g.fillStyle=cols[(rnd()*cols.length)|0];g.globalAlpha=0.18+rnd()*0.3;g.beginPath();g.arc(rnd()*n,rnd()*n,rnd()*r+0.3,0,7);g.fill()}g.globalAlpha=1};
+const TX={
+ wood:tex(1024,(g,n)=>{const pw=n/8;for(let i=0;i<8;i++){let y=-rnd()*n*0.6;while(y<n){const L=n*(0.45+rnd()*0.35),l=62+rnd()*10;g.fillStyle=`hsl(${28+rnd()*6},${32+rnd()*8}%,${l}%)`;g.fillRect(i*pw,y,pw,L);
+   g.strokeStyle='rgba(70,45,25,.10)';for(let k=0;k<7;k++){const x=i*pw+rnd()*pw;g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+4,y+L*.3,x-4,y+L*.6,x+2,y+L);g.stroke()}
+   g.fillStyle='rgba(50,30,15,.35)';g.fillRect(i*pw,y,pw,1.5);y+=L}g.fillStyle='rgba(50,30,15,.3)';g.fillRect(i*pw,0,1.5,n)}},1.6),
+ tile:tex(512,(g,n)=>{g.fillStyle='#d9d4cb';g.fillRect(0,0,n,n);speck(g,n,900,['#cfc8bc','#e4dfd6','#c6beb1'],2);g.strokeStyle='#b9b1a4';g.lineWidth=3;for(let i=0;i<=2;i++){g.beginPath();g.moveTo(i*n/2,0);g.lineTo(i*n/2,n);g.moveTo(0,i*n/2);g.lineTo(n,i*n/2);g.stroke()}},1.2),
+ paver:tex(512,(g,n)=>{g.fillStyle='#b9b2a6';g.fillRect(0,0,n,n);speck(g,n,2500,['#a8a195','#c8c1b5','#9d968a'],2);g.strokeStyle='rgba(90,84,74,.55)';g.lineWidth=2;for(let i=0;i<=4;i++){g.beginPath();g.moveTo(i*n/4,0);g.lineTo(i*n/4,n);g.moveTo(0,i*n/4);g.lineTo(n,i*n/4);g.stroke()}},1.6),
+ conc:tex(512,(g,n)=>{g.fillStyle='#c3beb4';g.fillRect(0,0,n,n);speck(g,n,5000,['#b3aea4','#d0cbc1','#a9a399'],2.2)},3),
+ grass:tex(1024,(g,n)=>{g.fillStyle='#6f8f4a';g.fillRect(0,0,n,n);for(let i=0;i<70;i++){g.fillStyle=['#7a9a50','#64843f','#86a35a'][i%3];g.globalAlpha=0.25;g.beginPath();g.arc(rnd()*n,rnd()*n,40+rnd()*110,0,7);g.fill()}g.globalAlpha=1;speck(g,n,26000,['#5d7c3a','#86a659','#4f6f33','#93ad63'],1.6)},9),
+ field:tex(1024,(g,n)=>{g.fillStyle='#93966a';g.fillRect(0,0,n,n);for(let i=0;i<90;i++){g.fillStyle=['#a19a6b','#84905c','#a9a57a','#7b8a55'][i%4];g.globalAlpha=0.3;g.beginPath();g.arc(rnd()*n,rnd()*n,30+rnd()*120,0,7);g.fill()}g.globalAlpha=1;speck(g,n,22000,['#7d8853','#aaa57b','#6f7c4a'],1.6)},22),
+ asph:tex(512,(g,n)=>{g.fillStyle='#8f8b84';g.fillRect(0,0,n,n);speck(g,n,9000,['#7f7b74','#9c9891','#75716a'],1.5)},5),
+ dirt:tex(512,(g,n)=>{g.fillStyle='#c2b499';g.fillRect(0,0,n,n);for(let i=0;i<40;i++){g.fillStyle=['#b4a487','#cfc3a9'][i%2];g.globalAlpha=0.35;g.beginPath();g.arc(rnd()*n,rnd()*n,20+rnd()*70,0,7);g.fill()}g.globalAlpha=1;speck(g,n,9000,['#a99a7d','#d6cbb3','#9c8e73'],1.8)},7),
+ brick:tex(512,(g,n)=>{g.fillStyle='#b9b2a6';g.fillRect(0,0,n,n);const bh=32,bw=96;for(let y=0,k=0;y<n;y+=bh,k++)for(let x=-(k%2)*bw/2;x<n;x+=bw){g.fillStyle=`hsl(${12+rnd()*10},${38+rnd()*14}%,${40+rnd()*10}%)`;g.fillRect(x+2,y+2,bw-4,bh-4)}},1.0),
+ roof:tex(512,(g,n)=>{g.fillStyle='#55585c';g.fillRect(0,0,n,n);const r=16;for(let y=0;y<n;y+=r){for(let x=0;x<n;x+=r){g.fillStyle=`hsl(${210+rnd()*15},${4+rnd()*5}%,${30+rnd()*10}%)`;g.fillRect(x,y,r-1,r-2)}g.fillStyle='rgba(20,22,26,.45)';g.fillRect(0,y+r-2,n,2)}},3.2),
+ plaster:tex(256,(g,n)=>{g.fillStyle='#fff';g.fillRect(0,0,n,n);speck(g,n,2600,['#e9e9e9','#f6f6f6','#dedede'],1.6)},1.5),
+ rug:tex(256,(g,n)=>{g.fillStyle='#b9a58c';g.fillRect(0,0,n,n);speck(g,n,4000,['#a8947b','#c9b79f','#9d8a72'],1.4);g.strokeStyle='rgba(255,250,240,.5)';g.lineWidth=6;g.strokeRect(14,14,n-28,n-28)},0),
+ bars:tex(128,(g,n)=>{g.clearRect(0,0,n,n);g.fillStyle='#2a2826';g.fillRect(n/2-9,0,18,n);g.fillRect(0,0,n,9);g.fillRect(0,n-12,n,7)},0)
+};
+TX.rug.repeat.set(1,1);TX.bars.repeat.set(1,1);
+const S=(color,rough=0.9,o={})=>new THREE.MeshStandardMaterial(Object.assign({color,roughness:rough,metalness:0,envMapIntensity:ENV},o));
+const TM=(map,rough=0.9,o={})=>new THREE.MeshStandardMaterial(Object.assign({map,roughness:rough,envMapIntensity:ENV},o));
+const mat={
+ wallIn:S(0xf3eee6,0.95,{bumpMap:TX.plaster,bumpScale:0.004}), cap:S(0x2b2723,0.9),
+ ext:S(0xb9a48c,0.95), ext2:S(0xa58a72,0.95), brick:TM(TX.brick,0.95), extD:S(0x7b5d48,0.92), slab:S(0xe1d7c8,0.95), nb:S(0xe8e3d6,0.95), nbD:S(0xd3cdbf,0.95),
+ frame:S(0xf5f3ee,0.55), glass:new THREE.MeshPhysicalMaterial({color:0xbfd6de,roughness:0.06,metalness:0,transparent:true,opacity:0.28,envMapIntensity:1.2}),
+ glassD:S(0x3a4650,0.15,{metalness:0.3}), sill:S(0xd8d2c6,0.7), door:S(0x7a5a3f,0.6), doorIn:S(0xefe9df,0.6),
+ wood:TM(TX.wood,0.62), tile:TM(TX.tile,0.45), paver:TM(TX.paver,0.95), concT:TM(TX.conc,0.95), grass:TM(TX.grass,1), field:TM(TX.field,1),
+ asph:TM(TX.asph,0.95), dirt:TM(TX.dirt,1), roof:TM(TX.roof,0.85,{side:THREE.DoubleSide}), conc:S(0xbdb7ac,0.95),
+ oak:S(0xc49a6c,0.6), oakD:S(0x8a6444,0.6), white:S(0xf6f4ef,0.5), cab:S(0xe9e4da,0.6), cabD:S(0x6f7468,0.65), stone:S(0x55504a,0.35),
+ fab:S(0x8b9486,0.98), fab2:S(0xd8cfc0,0.98), fab3:S(0xb8795a,0.98), linen:S(0xf1ece3,0.98), steel:S(0xb9bcbd,0.35,{metalness:0.8}),
+ black:S(0x1c1c1e,0.4), cer:S(0xfbfbf9,0.2), mirror:S(0xcfd8dc,0.05,{metalness:1}), rug:TM(TX.rug,1),
+ metal:S(0x3b3d40,0.5,{metalness:0.6}), sheet:S(0x9a9c98,0.55,{metalness:0.5}), gate:S(0x5a5d61,0.6,{metalness:0.4}),
+ rail:new THREE.MeshStandardMaterial({map:TX.bars,transparent:true,alphaTest:0.5,side:THREE.DoubleSide,roughness:0.6,metalness:0.4}),
+ trunk:S(0x5d4a3a,1), leaf:[S(0x5f8043,1),S(0x6f9150,1),S(0x4f7239,1)], fir:S(0x355b3a,1), shrub:S(0x5c7f48,1), pot:S(0xa9694a,0.9),
+ car:S(0x17181a,0.3,{metalness:0.6}),carR:S(0xb3161b,0.32,{metalness:0.35}),lab:S(0xd8b77c,0.95),labD:S(0x2a2420,0.9), car2:S(0x2f3a48,0.35,{metalness:0.6}), tyre:S(0x1a1a1a,0.9), water:S(0x20303a,0.1,{metalness:0.6})
+};
+
+/* ───────────────────────── Βοηθητικά γεωμετρίας ───────────────────────── */
+let SKIN=mat.ext;
+let G=new THREE.Group(); scene.add(G);
+let CLIP=Infinity;                         // ύψος τομής όταν οι τοίχοι είναι χαμηλοί
+const PLAN={walls:[],ops:[],f:[]};        // ό,τι χρειάζεται η 2D κάτοψη
+const unitBox=new THREE.BoxGeometry(1,1,1);
+function B(x0,z0,x1,z1,y0,y1,m,o={}){
+  if(o.clip){if(y0>=CLIP)return null;y1=Math.min(y1,CLIP)}
+  const b=new THREE.Mesh(unitBox,m);b.scale.set(Math.abs(x1-x0),y1-y0,Math.abs(z1-z0));b.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);
+  b.castShadow=o.sh!==false;b.receiveShadow=true;G.add(b);return b}
+function RB(x1,z1,x2,z2,th,y0,y1,m,sh=true){const L=Math.hypot(x2-x1,z2-z1),b=new THREE.Mesh(unitBox,m);
+  b.scale.set(L,y1-y0,th);b.position.set((x1+x2)/2,(y0+y1)/2,(z1+z2)/2);b.rotation.y=-Math.atan2(z2-z1,x2-x1);b.castShadow=sh;b.receiveShadow=true;G.add(b);return b}
+function cyl(x,z,r,y0,y1,m,seg=20,r2=r){const c=new THREE.Mesh(new THREE.CylinderGeometry(r2,r,y1-y0,seg),m);c.position.set(x,(y0+y1)/2,z);c.castShadow=c.receiveShadow=true;G.add(c);return c}
+function poly(pts,y,m){const s=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],-p[1])));const g=new THREE.ShapeGeometry(s);g.rotateX(-Math.PI/2);
+  const o=new THREE.Mesh(g,m);o.position.y=y;o.receiveShadow=true;G.add(o);return o}
+const rect=(x0,z0,x1,z1,y,m)=>poly([[x0,z0],[x1,z0],[x1,z1],[x0,z1]],y,m);
+function rail(x1,z1,x2,z2,y,h=1.0){const L=Math.hypot(x2-x1,z2-z1),g=new THREE.PlaneGeometry(L,h),uv=g.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*L/0.13);
+  const p=new THREE.Mesh(g,mat.rail);p.position.set((x1+x2)/2,y+h/2,(z1+z2)/2);p.rotation.y=-Math.atan2(z2-z1,x2-x1);p.castShadow=true;G.add(p)}
+function hip(x0,z0,x1,z1,y,h,m){let A=[x0,y,z0],Bq=[x1,y,z0],C=[x1,y,z1],Dq=[x0,y,z1],R1,R2,t;
+  if(x1-x0>=z1-z0){const d=(z1-z0)/2,zm=(z0+z1)/2;R1=[x0+d,y+h,zm];R2=[x1-d,y+h,zm];t=[A,Bq,R2,A,R2,R1,Bq,C,R2,C,Dq,R1,C,R1,R2,Dq,A,R1]}
+  else{const d=(x1-x0)/2,xm=(x0+x1)/2;R1=[xm,y+h,z0+d];R2=[xm,y+h,z1-d];t=[A,Bq,R1,Bq,C,R2,Bq,R2,R1,C,Dq,R2,Dq,A,R1,Dq,R1,R2]}
+  const g=new THREE.BufferGeometry(),p=t.flat();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  const uv=[];for(let i=0;i<p.length;i+=3)uv.push((p[i]+p[i+2])/3.2,p[i+1]/1.6+ (p[i]-p[i+2])/6);g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.computeVertexNormals();const o=new THREE.Mesh(g,m);o.castShadow=o.receiveShadow=true;G.add(o)}
+
+/* τοίχοι με ανοίγματα — ax 'x': ο τοίχος τρέχει κατά x, πάχος p0..p1 κατά z */
+function seg(ax,u0,u1,p0,p1,y0,y1,skin){
+  const put=(a0,a1,m)=>ax==='x'?B(u0,a0,u1,a1,y0,y1,m,{clip:true}):B(a0,u0,a1,u1,y0,y1,m,{clip:true});
+  if(skin){const s=0.06; if(skin>0){put(p0,p1-s,mat.wallIn);put(p1-s,p1,SKIN)}else{put(p0,p0+s,SKIN);put(p0+s,p1,mat.wallIn)}}
+  else put(p0,p1,mat.wallIn);
+  const top=Math.min(y1,CLIP); if(y0<CLIP&&(y1>=HC||CLIP<y1)){ax==='x'?B(u0,p0,u1,p1,top,top+0.012,mat.cap,{sh:false}):B(p0,u0,p1,u1,top,top+0.012,mat.cap,{sh:false})}
+  if(y0===0)PLAN.walls.push(ax==='x'?[u0,p0,u1,p1]:[p0,u0,p1,u1]);
+}
+function opening(ax,o,p0,p1){
+  const mid=(p0+p1)/2,a=o.a,b=o.b,f=0.05,th=p1-p0;
+  const put=(u0,u1,y0,y1,t,m,off=0)=>ax==='x'?B(u0,mid-t/2+off,u1,mid+t/2+off,y0,y1,m,{clip:true}):B(mid-t/2+off,u0,mid+t/2+off,u1,y0,y1,m,{clip:true});
+  if(o.t==='win'||o.t==='gdoor'){if(o.t==='gdoor')put(a,b,-0.02,0.004,th,mat.sill);
+    put(a,b,o.sill,o.sill+f,0.09,mat.frame);put(a,b,o.head-f,o.head,0.09,mat.frame);put(a,a+f,o.sill,o.head,0.09,mat.frame);put(b-f,b,o.sill,o.head,0.09,mat.frame);
+    if(b-a>1)put((a+b)/2-f/2,(a+b)/2+f/2,o.sill,o.head,0.09,mat.frame);
+    const gl=put(a+f,b-f,o.sill+f,o.head-f,0.02,mat.glass);if(gl)gl.castShadow=false;
+    if(o.sill>0)put(a-0.04,b+0.04,o.sill-0.04,o.sill,th+0.10,mat.sill);
+  }else if(o.t==='door'){put(a,b,-0.02,0.004,th,mat.sill);put(a,b,0,o.head,0.05,mat.door);put(a,b,o.head,o.head+0.04,th+0.02,mat.frame)}
+  else if(o.t==='slide'){const w=b-a,s=o.side||1,d=o.dir||1;put(a+d*w*0.62,b+d*w*0.62,0,o.head,0.04,mat.doorIn,s*(th/2+0.03));put(Math.min(a,a+d*w),Math.max(b,b+d*w),o.head,o.head+0.05,0.05,mat.metal,s*(th/2+0.03))}
+  PLAN.ops.push({ax,a,b,p0,p1,t:o.t,side:o.side||1,dir:o.dir||1});
+}
+function wall(ax,p0,p1,u0,u1,ops=[],skin=0,top=HC){let c=u0;
+  [...ops].sort((m,n)=>m.a-n.a).forEach(o=>{if(o.a>c)seg(ax,c,o.a,p0,p1,0,top,skin);
+    if(o.sill>0)seg(ax,o.a,o.b,p0,p1,0.0001,o.sill,skin);if(o.head<top)seg(ax,o.a,o.b,p0,p1,o.head,top,skin);opening(ax,o,p0,p1);c=o.b});
+  if(c<u1)seg(ax,c,u1,p0,p1,0,top,skin)}
+
+/* ───────────────────────── Έπιπλα (μεγέθη IKEA) ───────────────────────── */
+const F=(k,x0,z0,x1,z1,o={})=>PLAN.f.push(Object.assign({k,x0,z0,x1,z1},o));
+/* χτίζει ένα έπιπλο σε τοπικές συντεταγμένες (πλάτη στο z=0) και το στρέφει ώστε η πλάτη να ακουμπά στην πλευρά dir */
+function oriented(x0,z0,x1,z1,dir,fn){const P=G,g=new THREE.Group();G=g;const ns=dir==='N'||dir==='S';fn(ns?x1-x0:z1-z0,ns?z1-z0:x1-x0);G=P;
+  if(dir==='N')g.position.set(x0,0,z0);else if(dir==='S'){g.position.set(x1,0,z1);g.rotation.y=Math.PI}
+  else if(dir==='W'){g.position.set(x0,0,z1);g.rotation.y=Math.PI/2}else{g.position.set(x1,0,z0);g.rotation.y=-Math.PI/2}P.add(g)}
+function legs(x0,z0,x1,z1,h,m,t=0.05,i=0.04){[[x0+i,z0+i],[x1-i-t,z0+i],[x0+i,z1-i-t],[x1-i-t,z1-i-t]].forEach(p=>B(p[0],p[1],p[0]+t,p[1]+t,0,h,m))}
+function bed(x0,z0,x1,z1,head){F('bed',x0,z0,x1,z1,{d:head});oriented(x0,z0,x1,z1,head,(w,d)=>{legs(0,0,w,d,0.12,mat.oakD);B(0,0.05,w,d,0.12,0.30,mat.oak);B(0,0,w,0.05,0,1.0,mat.fab);
+  B(0.03,0.07,w-0.03,d-0.03,0.30,0.52,mat.linen);B(-0.02,d*0.4,w+0.02,d+0.01,0.52,0.58,mat.fab2);
+  const n=w>1.2?2:1,pw=(w-0.16)/n;for(let i=0;i<n;i++)B(0.08+i*pw+0.03,0.10,0.08+(i+1)*pw-0.03,0.50,0.52,0.64,mat.white)})}
+function cabinet(x0,z0,x1,z1,h,front,m=mat.cab,k='ward',y0=0){F(k,x0,z0,x1,z1,{front});B(x0,z0,x1,z1,y0,y0+h,m);
+  const alongZ=front==='E'||front==='W',L=alongZ?z1-z0:x1-x0,n=Math.max(1,Math.round(L/0.5));
+  for(let i=1;i<n;i++){const u=(alongZ?z0:x0)+i*L/n;
+    if(front==='E')B(x1,u-0.004,x1+0.004,u+0.004,y0+0.02,y0+h-0.02,mat.cap,{sh:false});else if(front==='W')B(x0-0.004,u-0.004,x0,u+0.004,y0+0.02,y0+h-0.02,mat.cap,{sh:false});
+    else if(front==='S')B(u-0.004,z1,u+0.004,z1+0.004,y0+0.02,y0+h-0.02,mat.cap,{sh:false});else B(u-0.004,z0-0.004,u+0.004,z0,y0+0.02,y0+h-0.02,mat.cap,{sh:false})}}
+function nightstand(x0,z0,x1,z1){F('ns',x0,z0,x1,z1);legs(x0,z0,x1,z1,0.1,mat.oakD,0.03,0.03);B(x0,z0,x1,z1,0.1,0.5,mat.oak);
+  const cx=(x0+x1)/2,cz=(z0+z1)/2;cyl(cx,cz,0.07,0.5,0.53,mat.oakD);cyl(cx,cz,0.012,0.53,0.75,mat.oakD,8);cyl(cx,cz,0.13,0.72,0.92,mat.fab2,24,0.09)}
+function table(x0,z0,x1,z1,h=0.74,m=mat.oak,k='table'){F(k,x0,z0,x1,z1);legs(x0,z0,x1,z1,h-0.04,mat.oakD,0.05,0.05);B(x0,z0,x1,z1,h-0.04,h,m)}
+function chair(cx,cz,back){const s=0.22;F('chair',cx-s,cz-s,cx+s,cz+s);legs(cx-s,cz-s,cx+s,cz+s,0.44,mat.oakD,0.035,0.02);B(cx-s,cz-s,cx+s,cz+s,0.44,0.48,mat.oak);B(cx-s+0.02,cz-s+0.02,cx+s-0.02,cz+s-0.02,0.48,0.51,mat.fab);
+  if(back==='N')B(cx-s,cz-s,cx+s,cz-s+0.04,0.48,0.88,mat.oak);else if(back==='S')B(cx-s,cz+s-0.04,cx+s,cz+s,0.48,0.88,mat.oak);
+  else if(back==='E')B(cx+s-0.04,cz-s,cx+s,cz+s,0.48,0.88,mat.oak);else B(cx-s,cz-s,cx-s+0.04,cz+s,0.48,0.88,mat.oak)}
+function sofa(x0,z0,x1,z1,back,o={}){F(o.k||'sofa',x0,z0,x1,z1,{d:back});const m=o.m||mat.fab;oriented(x0,z0,x1,z1,back,(w,d)=>{const a=o.L===0?0:0.15,a2=o.R===0?0:0.15,bk=0.2;
+  B(0,0,w,d,0.06,0.30,m);B(0,0,w,bk,0.30,0.80,m);if(a)B(0,bk,a,d,0.30,0.60,m);if(a2)B(w-a2,bk,w,d,0.30,0.60,m);
+  const n=Math.max(1,Math.round((w-a-a2)/0.75)),c=(w-a-a2)/n;for(let i=0;i<n;i++){B(a+i*c+0.01,bk,a+(i+1)*c-0.01,d-0.01,0.30,0.45,m);B(a+i*c+0.03,bk,a+(i+1)*c-0.03,bk+0.14,0.45,0.78,m)}})}
+const armchair=(x0,z0,x1,z1,back)=>sofa(x0,z0,x1,z1,back,{k:'arm',m:mat.fab3});
+function tvUnit(x0,z0,x1,z1,back,h=0.5){F('tv',x0,z0,x1,z1,{d:back});oriented(x0,z0,x1,z1,back,(w,d)=>{B(0,0,w,d,0.06,h,mat.oak);const tw=Math.min(w-0.1,1.15);B((w-tw)/2,0.04,(w+tw)/2,0.075,h+0.12,h+0.12+tw*0.56,mat.black,{sh:false})})}
+function wc(x0,z0,x1,z1,back){F('wc',x0,z0,x1,z1,{d:back});oriented(x0,z0,x1,z1,back,(w,d)=>{B(0,0,w,0.18,0,0.78,mat.cer);B(0.02,0.18,w-0.02,d,0,0.40,mat.cer);B(0.01,0.17,w-0.01,d+0.01,0.40,0.43,mat.white)})}
+function vanity(x0,z0,x1,z1,back){F('vanity',x0,z0,x1,z1,{d:back});oriented(x0,z0,x1,z1,back,(w,d)=>{B(0,0,w,d,0.25,0.82,mat.oak);B(0,0,w,d+0.02,0.82,0.86,mat.cer);B(w/2-0.25,0.10,w/2+0.25,d-0.05,0.86,0.90,mat.cer);
+  cyl(w/2,0.05,0.012,0.86,1.02,mat.steel,8);B(w/2-0.4,0,w/2+0.4,0.012,1.05,1.85,mat.mirror,{sh:false})})}
+function shower(x0,z0,x1,z1,g){F('shower',x0,z0,x1,z1);B(x0,z0,x1,z1,0.004,0.02,mat.cer,{sh:false});
+  if(g==='E')B(x1-0.02,z0,x1,z1,0.02,2.0,mat.glass,{sh:false});else if(g==='W')B(x0,z0,x0+0.02,z1,0.02,2.0,mat.glass,{sh:false});
+  else if(g==='S')B(x0,z1-0.02,x1,z1,0.02,2.0,mat.glass,{sh:false});else B(x0,z0,x1,z0+0.02,0.02,2.0,mat.glass,{sh:false});
+  cyl((x0+x1)/2,(z0+z1)/2,0.11,2.02,2.04,mat.steel,20)}
+const wm=(x0,z0,x1,z1)=>{F('wm',x0,z0,x1,z1);B(x0,z0,x1,z1,0,0.85,mat.white)};
+const fridge=(x0,z0,x1,z1)=>{F('fridge',x0,z0,x1,z1);B(x0,z0,x1,z1,0,2.0,mat.steel)};
+const sink=(x0,z0,x1,z1)=>{F('sink',x0,z0,x1,z1);B(x0,z0,x1,z1,0.895,0.905,mat.steel,{sh:false});cyl((x0+x1)/2,(z0+z1)/2,0.014,0.9,1.12,mat.steel,8)};
+const hob=(x0,z0,x1,z1)=>{F('hob',x0,z0,x1,z1);B(x0,z0,x1,z1,0.90,0.908,mat.black,{sh:false})};
+const upper=(x0,z0,x1,z1)=>B(x0,z0,x1,z1,1.45,2.15,mat.cab);
+const rug=(x0,z0,x1,z1)=>{F('rug',x0,z0,x1,z1);rect(x0,z0,x1,z1,0.006,mat.rug)};
+function counter(x0,z0,x1,z1,front){F('counter',x0,z0,x1,z1,{front});B(x0+0.03,z0+0.03,x1-0.03,z1-0.03,0,0.1,mat.cap);cabinet(x0,z0,x1,z1,0.76,front,mat.cabD,'_',0.1);PLAN.f.pop();
+  const e=0.02;B(x0-(front==='W'?e:0),z0-(front==='N'?e:0),x1+(front==='E'?e:0),z1+(front==='S'?e:0),0.86,0.90,mat.stone)}
+const blob=(()=>{const g=new THREE.IcosahedronGeometry(1,2),p=g.attributes.position;for(let i=0;i<p.count;i++){const k=1+(Math.sin(p.getX(i)*5.1)*Math.cos(p.getY(i)*4.3)+Math.sin(p.getZ(i)*6.2))*0.07;p.setXYZ(i,p.getX(i)*k,p.getY(i)*k,p.getZ(i)*k)}g.computeVertexNormals();return g})();
+function plant(x,z,s=1){F('plant',x-0.2*s,z-0.2*s,x+0.2*s,z+0.2*s);cyl(x,z,0.13*s,0,0.34*s,mat.pot,16,0.17*s);
+  [[0,0.75,0,0.3],[0.12,0.6,0.08,0.22],[-0.12,0.64,-0.06,0.22],[0.03,0.98,-0.04,0.2]].forEach((q,i)=>{const o=new THREE.Mesh(blob,mat.leaf[i%3]);o.scale.setScalar(q[3]*s);o.position.set(x+q[0]*s,q[1]*s,z+q[2]*s);o.castShadow=true;G.add(o)})}
+
+/* ───────────────────────── Κέλυφος: ό,τι μένει (εξωτερικοί τοίχοι, ανοίγματα, κολόνα) ───────────────────────── */
+const sd=(a,b,side,dir)=>({a,b,sill:0,head:2.1,t:'slide',side,dir});
+const tile=(x0,z0,x1,z1)=>rect(x0,z0,x1,z1,0.004,mat.tile);
+const COL=[3.46,3.05,3.86,3.45];
+function shell(){
+  rect(0,0,W,NZ,0.002,mat.wood);rect(NX,NZ,W,D,0.002,mat.wood);
+  SKIN=mat.ext;wall('x',-T,0,-T,W+T,[{a:1.30,b:2.50,sill:0.95,head:2.2,t:'win'},{a:4.65,b:5.85,sill:0.95,head:2.2,t:'win'}],-1);SKIN=mat.ext;   // Μεγ. Αλεξάνδρου: δύο παράθυρα 1,20
+  wall('x',D,D+T,NX-T,W+T,[{a:3.16,b:3.76,sill:1.50,head:2.1,t:'win'},{a:4.61,b:5.41,sill:0.95,head:2.2,t:'win'},{a:6.11,b:7.01,sill:0,head:2.2,t:'gdoor'}],1); // κήπος
+  wall('z',W,W+T,0,D,[],0);                                                  // μεσοτοιχία
+  wall('z',-T,0,0,NZ,[{a:3.65,b:4.55,sill:0,head:2.1,t:'door'}],0);           // κλιμακοστάσιο, είσοδος
+  wall('x',NZ,NZ+T,-T,NX,[],0);wall('z',NX-T,NX,NZ+T,D,[],0);                 // λεβητοστάσιο
+  B(COL[0],COL[1],COL[2],COL[3],0,HC,mat.conc,{clip:true});PLAN.walls.push([...COL,1]);
+}
+/* μπάνιο στη θέση της άδειας (1,81 × 2,80), ντους δαπέδου */
+function bathPermit(){
+  wall('x',NZ,NZ+0.10,NX,3.76,[sd(2.60,3.50,-1,-1)]);wall('z',3.76,3.86,NZ,D,[]);tile(NX,NZ+0.10,3.76,D);
+  shower(1.95,6.45,2.85,7.65,'E');wc(3.02,6.97,3.40,7.65,'S');vanity(3.30,5.30,3.76,6.20,'E');wm(1.95,4.87,2.55,5.47);
+}
+/* κουζίνα Γ: ψυγείο + πάγκος στον βορινό τοίχο του καθιστικού, πάγκος στη μεσοτοιχία */
+function kitchenL(zN,len){
+  fridge(5.25,zN,5.85,zN+0.60);counter(5.85,zN,7.35,zN+0.60,'S');counter(6.75,zN+0.60,7.35,zN+len,'W');
+  sink(6.05,zN+0.10,6.60,zN+0.50);hob(6.85,zN+1.20,7.25,zN+1.80);upper(5.85,zN,7.35,zN+0.35);upper(7.00,zN+0.35,7.35,zN+len);
+}
+let roundT=false,wardMode=0;   // επιλογές: στρογγυλό τραπέζι · ντουλάπες 0 έτοιμες (PAX), 1 κατά παραγγελία ως το ταβάνι, 2 ντουλάπα + συρταριέρα δίπλα δίπλα
+function roundTable(cx,cz,r=0.5,h=0.74){F('rtable',cx-r,cz-r,cx+r,cz+r);cyl(cx,cz,0.27,0,0.03,mat.oakD,28);cyl(cx,cz,0.045,0.03,h-0.04,mat.oakD,12);cyl(cx,cz,r,h-0.04,h,mat.oak,48)}
+function dining(cx,cz){
+  if(roundT){roundTable(cx,cz);chair(cx,cz-0.62,'N');chair(cx,cz+0.62,'S');chair(cx-0.62,cz,'W');chair(cx+0.62,cz,'E')}
+  else{table(cx-0.6,cz-0.4,cx+0.6,cz+0.4);chair(cx-0.3,cz-0.63,'N');chair(cx+0.3,cz-0.63,'N');chair(cx-0.3,cz+0.63,'S');chair(cx+0.3,cz+0.63,'S')}}
+function chest(x0,z0,x1,z1,front){F('chest',x0,z0,x1,z1,{front});B(x0,z0,x1,z1,0,0.78,mat.oak);
+  for(let i=1;i<4;i++){const y=i*0.195,a=y-0.004,b=y+0.004,o={sh:false};
+    if(front==='N')B(x0+0.02,z0-0.004,x1-0.02,z0,a,b,mat.cap,o);else if(front==='S')B(x0+0.02,z1,x1-0.02,z1+0.004,a,b,mat.cap,o);
+    else if(front==='E')B(x1,z0+0.02,x1+0.004,z1-0.02,a,b,mat.cap,o);else B(x0-0.004,z0+0.02,x0,z1-0.02,a,b,mat.cap,o)}}
+/* ντουλάπα: (x0..z1) η έτοιμη PAX· cu = ο χώρος από τοίχο σε τοίχο που μπορεί να πιάσει μια κατασκευή στα μέτρα */
+function ward(x0,z0,x1,z1,front,cu){
+  if(wardMode!==1)return cabinet(x0,z0,x1,z1,2.36,front);
+  const q=cu||[x0,z0,x1,z1];return cabinet(q[0],q[1],q[2],q[3],HC-0.02,front,mat.white)}
+const pax=(x0,z0,x1,z1,front)=>cabinet(x0,z0,x1,z1,2.36,front);
+/* το δωμάτιο προς τη μεσοτοιχία στον δρόμο (ίδιο στις Α και Γ) */
+function roomNE(){
+  if(wardMode===2){pax(3.68,0.03,4.26,1.03,'E');tvUnit(3.66,1.07,4.14,2.07,'W',0.78);pax(6.35,2.02,7.35,2.60,'N')}
+  else{ward(5.85,2.02,7.35,2.60,'N',[4.95,2.00,7.35,2.60]);tvUnit(3.66,0.30,4.14,1.30,'W',0.78)}}
+/* κουζίνα σε ευθεία στη μεσοτοιχία: πάγκος 2,40 και ψυγείο στο τέλος, προς το καθιστικό */
+function kitchenI(zN){counter(6.75,zN,7.35,zN+2.40,'W');fridge(6.75,zN+2.40,7.35,zN+3.00);sink(6.85,zN+0.45,7.25,zN+1.00);hob(6.85,zN+1.60,7.25,zN+2.20);upper(7.00,zN,7.35,zN+2.40)}
+/* τραπέζι 110 × 70 κολλητά στον τοίχο για δύο· για τέσσερις τραβιέται από τον τοίχο. Το πέρασμα προς την πόρτα του δωματίου και προς τον πάγκο μένει ελεύθερο */
+function diningWall(zN){
+  if(roundT){roundTable(5.45,zN+0.60,0.45);chair(5.45,zN+1.25,'S');chair(4.80,zN+0.60,'W')}
+  else{table(4.90,zN+0.02,6.00,zN+0.72);chair(5.18,zN+0.95,'S');chair(5.72,zN+0.95,'S')}}
+const C_BED='#efe6d8',C_LIV='#f3ead9',C_BATH='#e3ebe9',C_HALL='#f7f3ea',C_KIT='#f0e9dc',C_OFF='#e8ece2';
+const LAY={
+ A:{t:'Α. Δύο μονά κρεβάτια',h:'Δύο υπνοδωμάτια με ένα μονό κρεβάτι το καθένα, καθιστικό προς τον κήπο',
+  rooms:[['Υπνοδωμάτιο 1','3,56 × 3,05',10.9,[[0,0,3.56,3.05]],C_BED,2.2,2.25],['Υπνοδωμάτιο 2','3,69 × 2,60',9.6,[[3.66,0,W,2.60]],C_BED,4.85,1.75],
+   ['Καθιστικό και κουζίνα','3,49 × 4,95',17.8,[[3.86,2.70,W,D],[3.46,3.45,3.86,NZ]],C_LIV,5.5,5.2],['Μπάνιο','1,81 × 2,80',5.1,[[NX,4.85,3.76,D]],C_BATH,2.85,5.95],['Χολ','3,46 × 1,60',5.5,[[0,3.15,3.46,NZ]],C_HALL,1.6,4.25]],
+  notes:['<b>+</b> Το καθιστικό βλέπει στον κήπο (νοτιοδυτικά) και έχει την πόρτα της αυλής.','<b>+</b> Δύο ισότιμα δωμάτια, το καθένα με μονό 90 × 200, κομοδίνο, ντουλάπα PAX και τηλεόραση απέναντι από το κρεβάτι.','<b>+</b> Το μπάνιο μένει στις υπάρχουσες αποχετεύσεις και έχει παράθυρο.','<b>+</b> Κουζίνα σε ευθεία στη μεσοτοιχία, το πέρασμα από το χολ ως τον κήπο μένει ελεύθερο.','<b>−</b> Το τραπέζι είναι στον τοίχο και βολεύει δύο. Για τέσσερις το τραβάς από τον τοίχο.','<b>−</b> Ο πάγκος είναι 2,40 m, αρκετός για δύο αλλά όχι μεγάλος.','<b>−</b> Αποθήκη δεν υπάρχει, μόνο παπουτσοθήκη στο χολ και οι ντουλάπες.'],
+  ikea:'PAX 200 και 150 × 58 × 236, MALM 90 × 200, συρταριέρα MALM 80 × 48 για τηλεόραση, διθέσιος/τριθέσιος 210 × 90, πολυθρόνα 75 × 78, τραπέζι 110 × 70',
+  build(){
+   wall('x',3.05,3.15,0,COL[0],[sd(2.45,3.35,1,-1)]);wall('z',3.56,3.66,0,3.05,[]);wall('x',2.60,2.70,3.66,W,[sd(3.95,4.85,-1,1)]);bathPermit();
+   bed(1.56,0.75,3.56,1.65,'E');nightstand(3.11,0.22,3.56,0.67);if(wardMode===2){pax(0.02,0.03,0.60,1.03,'E');tvUnit(0,1.07,0.48,2.00,'W',0.78);pax(0.02,2.03,0.60,3.03,'E');armchair(1.00,2.27,1.75,3.05,'S')}
+   else{ward(0.05,2.47,2.05,3.05,'N',[0,2.45,2.40,3.05]);tvUnit(0,0.95,0.48,1.95,'W',0.78);armchair(0.45,0.06,1.20,0.84,'N')}
+   
+   bed(5.35,0.25,7.35,1.15,'E');nightstand(6.90,1.20,7.35,1.65);roomNE();
+   cabinet(0.25,3.15,1.15,3.40,1.27,'S',mat.white,'shoe');
+   kitchenI(2.70);diningWall(2.70);
+   rug(4.85,5.50,6.70,6.80);sofa(3.86,5.45,4.76,7.55,'W');tvUnit(6.95,5.75,7.35,6.75,'E');table(5.15,5.85,5.70,6.55,0.38,mat.oak,'coffee');armchair(5.02,6.86,5.77,7.62,'S');plant(4.14,5.12,0.7);
+  }},
+ B:{t:'Β. Διπλό κρεβάτι και ένα μονό',h:'Ένα υπνοδωμάτιο με διπλό κρεβάτι και ένα μικρότερο με μονό',
+  rooms:[['Υπνοδωμάτιο','3,56 × 3,45',12.3,[[0,0,3.56,3.45]],C_BED,2.3,2.95],['Μικρό δωμάτιο','3,69 × 2,30',8.5,[[3.66,0,W,2.30]],C_BED,5.2,1.6],
+   ['Καθιστικό και κουζίνα','3,49 × 5,25',18.3,[[3.86,2.40,W,D]],C_LIV,5.5,5.15],['Μπάνιο','1,81 × 2,80',5.1,[[NX,4.85,3.76,D]],C_BATH,2.85,5.95],['Χολ','3,86 × 1,20',4.6,[[0,3.55,3.86,NZ]],C_HALL,1.9,4.2]],
+  notes:['<b>+</b> Διπλό 160 × 200 με δύο κομοδίνα και 2,50 m ντουλάπα, 75 cm ελεύθερα και από τις δύο πλευρές του κρεβατιού.','<b>+</b> Το μικρό δωμάτιο μένει για τον δεύτερο, για ξενώνα ή για όποιον ξενυχτάει.','<b>+</b> Γωνιακός καναπές 235 × 215 στη γωνία προς τον κήπο, τηλεόραση στη μεσοτοιχία.','<b>−</b> Ο γωνιακός πιάνει όλο το πλάτος κάτω από το παράθυρο, πολυθρόνα δεν χωράει μαζί του.','<b>−</b> Το χολ στενεύει στο 1,20 m.','<b>−</b> Το τραπέζι είναι στον τοίχο για δύο, για τέσσερις το τραβάς. Πάγκος κουζίνας 2,40 m.'],
+  ikea:'PAX 150 + 100 × 58 × 236, MALM 160 × 200 και 90 × 200, γωνιακός τύπου KIVIK/FRIHETEN, τραπέζι 110 × 70',
+  build(){
+   wall('x',3.45,3.55,0,COL[2],[sd(2.50,3.40,1,-1)]);wall('z',3.56,3.66,0,3.05,[]);wall('x',2.30,2.40,3.66,W,[sd(3.95,4.85,-1,1)]);bathPermit();
+   bed(1.51,0.80,3.56,2.40,'E');nightstand(3.11,0.30,3.56,0.75);nightstand(3.11,2.45,3.56,2.90);if(wardMode===2){pax(0.03,0.05,0.61,1.05,'E');tvUnit(0,1.10,0.48,2.10,'W',0.78);pax(0.03,2.15,0.61,3.40,'E')}
+   else{ward(0.05,2.87,1.55,3.45,'N');ward(0.03,0.05,0.61,1.05,'E');tvUnit(0,1.15,0.48,2.15,'W',0.78)}
+   
+   bed(5.35,0.20,7.35,1.10,'E');nightstand(6.90,1.15,7.35,1.60);ward(3.68,0.05,4.26,1.05,'E');tvUnit(3.66,1.12,4.06,2.02,'W',0.78);
+   cabinet(0.25,3.55,1.15,3.80,1.27,'S',mat.white,'shoe');
+   kitchenI(2.40);diningWall(2.40);
+   rug(4.85,5.35,6.75,6.70);sofa(3.86,5.30,4.81,7.65,'W',{L:0});sofa(4.81,6.75,6.00,7.65,'S',{R:0});tvUnit(6.95,5.50,7.35,6.60,'E');table(5.25,5.65,5.90,6.30,0.38,mat.oak,'coffee');
+  }},
+ C:{t:'Γ. Σαλόνι στην είσοδο',h:'Μπαίνεις στο σαλόνι, τα υπνοδωμάτια είναι δεξιά και το μπάνιο ανάμεσά τους',
+  rooms:[['Σαλόνι και τραπεζαρία','3,56 × 4,75',16.9,[[0,0,3.56,NZ],[3.56,3.45,3.86,NZ]],C_LIV,1.75,4.15],['Κουζίνα','1,81 × 2,90',5.2,[[NX,NZ,3.76,D]],C_KIT,2.75,6.05],
+   ['Υπνοδωμάτιο 1','3,69 × 2,60',9.6,[[3.66,0,W,2.60]],C_BED,4.85,1.75],['Υπνοδωμάτιο 2','3,49 × 2,90',10.1,[[3.86,NZ,W,D]],C_BED,5.6,7.15],['Μπάνιο','2,30 × 1,95',4.5,[[5.05,2.70,W,4.65]],C_BATH,5.75,3.75],['Προθάλαμος','1,09 × 1,95',2.1,[[3.86,2.70,4.95,4.65],[3.66,2.70,3.86,3.05]],C_HALL,4.42,4.3]],
+  notes:['<b>+</b> Μπαίνεις κατευθείαν στο σαλόνι. Ο καναπές και η τηλεόραση είναι στο βάθος, δίπλα στο παράθυρο του δρόμου.','<b>+</b> Το τραπέζι είναι δίπλα στην κουζίνα και το πέρασμα από την είσοδο προς κουζίνα και δωμάτια μένει ελεύθερο.','<b>+</b> Τα δύο υπνοδωμάτια χωρίζονται από το μπάνιο, άρα ησυχία μεταξύ τους.','<b>+</b> Η κουζίνα είναι ξεχωριστή γωνιά με το ψηλό παράθυρο, δεν φαίνεται από τον καναπέ.','<b>−</b> Το σαλόνι βλέπει μόνο βόρεια στον δρόμο, η πόρτα του κήπου καταλήγει μέσα σε υπνοδωμάτιο.','<b>−</b> Το μπάνιο δεν έχει παράθυρο (θέλει εξαερισμό) και θέλει νέα αποχέτευση 3–4 m μακριά από τη σημερινή.','<b>−</b> Δύο δωμάτια δίπλα δίπλα προς τον κήπο δεν βγαίνουν: θα ήταν 1,85 και 1,50 m φαρδιά.'],
+  ikea:'τριθέσιος 210 × 95, πολυθρόνα 75 × 78, PAX 150 × 58 × 236 σε κάθε δωμάτιο, MALM 90 × 200, τραπέζι 110 × 70',
+  build(){
+   wall('z',3.56,3.66,0,3.05,[]);wall('x',2.60,2.70,3.66,W,[sd(3.95,4.85,-1,1)]);wall('z',4.95,5.05,2.70,4.65,[sd(3.10,3.90,-1,1)]);
+   wall('x',4.65,4.75,3.76,W,[sd(4.00,4.90,1,1)]);wall('z',3.76,3.86,NZ,D,[]);tile(5.05,2.70,W,4.65);
+   rug(1.05,0.50,2.90,2.05);sofa(0,0.15,0.95,2.25,'W');tvUnit(3.16,0.30,3.56,1.60,'E');table(1.55,1.05,2.15,1.65,0.38,mat.oak,'coffee');armchair(1.50,0.05,2.25,0.80,'N');plant(0.28,2.70,0.7);
+   if(roundT){roundTable(2.70,2.80,0.5);chair(2.08,2.80,'W');chair(2.70,2.18,'N');chair(2.70,3.42,'S')}
+   else{table(2.44,2.45,3.54,3.15);chair(2.72,2.22,'N');chair(3.26,2.22,'N');chair(2.72,3.38,'S');chair(3.26,3.38,'S')}
+   fridge(1.95,6.45,2.55,7.05);wm(1.95,5.85,2.55,6.45);counter(2.55,7.05,3.76,7.65,'N');counter(3.16,4.95,3.76,7.05,'W');sink(3.26,5.30,3.66,5.85);hob(3.26,6.20,3.66,6.80);upper(3.41,4.95,3.76,7.05);
+   bed(5.35,0.25,7.35,1.15,'E');nightstand(6.90,1.20,7.35,1.65);roomNE();
+   bed(3.86,5.75,5.86,6.65,'W');nightstand(3.86,5.25,4.31,5.70);if(wardMode===2){pax(6.77,4.78,7.35,5.78,'W');tvUnit(6.87,5.85,7.35,6.85,'E',0.78)}else{ward(5.85,4.75,7.35,5.33,'S');tvUnit(6.95,5.60,7.35,6.60,'E',0.78)}
+   
+   shower(6.15,2.70,7.35,3.60,'S');wc(5.60,3.97,5.98,4.65,'S');vanity(6.35,4.19,7.25,4.65,'S');
+  }},
+ D:{t:'Δ. Μεγάλο υπνοδωμάτιο και μικρό μονόκλινο',h:'Ένα υπνοδωμάτιο με διπλό κρεβάτι, ένα μικρό δωμάτιο με μονό και κουζίνα με νησίδα',
+  rooms:[['Υπνοδωμάτιο','3,56 × 3,45 + εσοχή',13.8,[[0,0,3.56,3.45],[3.56,0,4.30,2.10]],C_BED,2.3,3.0],['Μικρό δωμάτιο','2,95 × 2,10',6.2,[[4.40,0,W,2.10]],C_BED,5.45,1.55],
+   ['Καθιστικό και κουζίνα','3,49 × 5,45',19.0,[[3.86,2.20,W,D],[3.66,2.20,3.86,3.05]],C_LIV,5.6,5.0],['Μπάνιο','1,81 × 2,80',5.1,[[NX,4.85,3.76,D]],C_BATH,2.85,5.95],['Χολ','3,86 × 1,20',4.6,[[0,3.55,3.86,NZ]],C_HALL,1.9,4.2]],
+  notes:['<b>+</b> Η ντουλάπα (PAX 200) μπαίνει σε εσοχή, οπότε το υπνοδωμάτιο μένει καθαρό γύρω από το διπλό.','<b>+</b> Μικρό δωμάτιο 6 m² με δικό του παράθυρο και συρόμενη πόρτα: μονό 90 × 200, κομοδίνο και μια χαμηλή ραφιέρα.','<b>+</b> Νησίδα 160 × 70 με δύο σκαμπό αντί για τραπεζαρία, γωνιακός καναπές προς τον κήπο.','<b>−</b> Χωρίς κανονικό τραπέζι, για καλεσμένους θέλει πτυσσόμενο.','<b>−</b> Το μικρό δωμάτιο δεν έχει ντουλάπα. Τα ρούχα πάνε στη μεγάλη ντουλάπα της εσοχής.'],
+  ikea:'PAX 200 × 58 × 236, MALM 160 × 200, MALM 90 × 200, ραφιέρα 100 × 39, γωνιακός 235 × 215',
+  build(){
+   wall('x',3.45,3.55,0,COL[2],[sd(2.50,3.40,1,-1)]);wall('z',3.56,3.66,2.10,3.05,[]);wall('z',4.30,4.40,0,2.10,[]);wall('x',2.10,2.20,3.56,W,[sd(4.75,5.65,-1,1)]);bathPermit();
+   bed(0,0.95,2.05,2.55,'W');nightstand(0,0.45,0.45,0.90);nightstand(0,2.60,0.45,3.05);ward(3.72,0.05,4.30,2.05,'W',[3.70,0,4.30,2.10]);tvUnit(3.24,2.20,3.56,3.02,'E');
+   bed(6.45,0.05,7.35,2.05,'N');nightstand(5.95,0.05,6.40,0.50);cabinet(4.42,0.25,4.81,1.25,1.27,'E',mat.white,'shelf');
+   cabinet(0.25,3.55,1.15,3.80,1.27,'S',mat.white,'shoe');
+   fridge(6.75,2.22,7.35,2.82);counter(6.75,2.82,7.35,5.20,'W');sink(6.85,3.05,7.25,3.60);hob(6.85,4.20,7.25,4.80);upper(7.00,2.82,7.35,5.20);
+   counter(5.25,3.00,5.95,4.60,'W');chair(4.97,3.40,'W');chair(4.97,4.20,'W');
+   rug(4.85,5.35,6.75,6.70);sofa(3.86,5.30,4.81,7.65,'W',{L:0});sofa(4.81,6.75,6.00,7.65,'S',{R:0});tvUnit(6.95,5.40,7.35,6.60,'E');table(5.25,5.65,5.90,6.30,0.38,mat.oak,'coffee');
+  }},
+ E:{t:'Ε. Όπως η κάτοψη της άδειας',h:'Τα δωμάτια όπως είναι σχεδιασμένα στην άδεια: ένα δωμάτιο, χολ, ενιαίο καθιστικό με κουζίνα, μπάνιο',
+  rooms:[['Δωμάτιο','3,76 × 3,05',11.5,[[0,0,3.76,3.05]],C_BED,1.9,2.6],['Χολ','3,76 × 1,60',5.9,[[0,3.15,3.46,NZ],[3.46,3.45,3.76,NZ]],C_HALL,1.7,4.2],['Καθιστικό και κουζίνα','3,49 × 7,65',26.8,[[3.86,0,W,D],[3.76,3.45,3.86,NZ]],C_LIV,5.6,3.9],['Μπάνιο','1,81 × 2,80',5.1,[[NX,4.85,3.76,D]],C_BATH,2.85,5.95]],
+  notes:['<b>+</b> Είναι αυτό που γράφει η άδεια, χωρίς αλλαγές στα χωρίσματα.','<b>+</b> Το καθιστικό με την κουζίνα πιάνει όλο το βάθος του σπιτιού, από τον δρόμο ως τον κήπο, και έχει φως από δύο πλευρές.','<b>+</b> Δωμάτιο 11,5 m² με διπλό κρεβάτι, ντουλάπα 1,50 και τηλεόραση δίπλα της. Το χολ το χωρίζει από την εξώπορτα.','<b>−</b> Ένα μόνο υπνοδωμάτιο, δεν βολεύει αν θέλουν ξεχωριστά κρεβάτια.'],
+  ikea:'PAX 150 × 58 × 236, MALM 160 × 200, συρταριέρα MALM 80 × 48 για την τηλεόραση, τριθέσιος 210 × 95, πολυθρόνα 75 × 78',
+  build(){
+   wall('z',3.76,3.86,0,3.05,[]);wall('z',3.76,3.86,3.45,3.55,[]);wall('x',3.05,3.15,0,COL[0],[sd(2.45,3.35,1,-1)]);bathPermit();
+   bed(0,0.65,2.05,2.25,'W');nightstand(0,0.15,0.45,0.60);nightstand(0,2.30,0.45,2.75);ward(3.18,0.05,3.76,1.55,'W');tvUnit(3.28,1.60,3.76,2.60,'E',0.78);
+   cabinet(1.00,4.50,1.90,4.75,1.27,'N',mat.white,'shoe');
+   rug(4.60,0.90,6.30,2.90);sofa(6.40,0.85,7.35,2.95,'E');tvUnit(3.86,1.25,4.26,2.55,'W');table(5.10,1.55,5.75,2.25,0.38,mat.oak,'coffee');armchair(4.95,3.20,5.70,3.98,'S');plant(6.95,3.35,0.7);
+   fridge(3.86,4.40,4.46,5.00);counter(3.86,5.00,4.46,7.65,'E');sink(3.96,5.60,4.36,6.15);hob(3.96,6.60,4.36,7.20);upper(3.86,5.00,4.21,7.65);
+   dining(5.95,5.45);
+  }}
+};
+function apartment(){CLIP=low?CUT:Infinity;shell();LAY[lay].build()}
+
+/* ───────────────────────── Κτίριο ───────────────────────── */
+function column(x,z,y1,s=0.3,m=mat.extD){B(x-s/2,z-s/2,x+s/2,z+s/2,0,y1,m)}
+const DZ=0.25;                                             // η πλάκα των σαλονιών (δεξί τμήμα) είναι ένα σκαλοπάτι χαμηλότερα
+const SX=-7.45,FZ=-3.80,CZ=-2.40;                          // γραμμή κολονών πλάγιας όψης, άκρη μπροστινού μπαλκονιού, γραμμή κολονών πρόσοψης
+const EX0=-4.3,EZ0=-0.9,EZ1=5.0;                             // όγκος εισόδου πολυκατοικίας
+function building(){
+  const h=low&&!full?CUT:(full?3.05:2.85),top=(x0,z0,x1,z1)=>{if(!full)B(x0,z0,x1,z1,h,h+0.012,mat.conc,{sh:false})};
+  // κλιμακοστάσιο + ασανσέρ, λεβητοστάσιο / μηχανοστάσιο, δωμάτιο δίπλα στη σκεπαστή βεράντα
+  B(TX0,TZ0,0,BZ0,0,h,mat.ext);top(TX0,TZ0,0,BZ0);B(TX0,BZ0,-T,NZ,0,h,mat.ext);top(TX0,BZ0,-T,NZ);
+  B(TX0,NZ,-T,BZ1,0,h,mat.ext);B(-T,NZ+T,0.70,BZ1,0,h,mat.ext);B(0.70,NZ+T,NX-T,BZ1-0.60,0,h,mat.ext);top(TX0,NZ,-T,BZ1);top(-T,NZ+T,0.70,BZ1);top(0.70,NZ+T,NX-T,BZ1-0.60);
+  B(EX0,EZ0,TX0,EZ1,0,h,mat.ext);top(EX0,EZ0,TX0,EZ1);   // είσοδος πολυκατοικίας: μικρός όγκος δίπλα στο κλιμακοστάσιο, πόρτα προς τον δρόμο
+  if(h>2.2){B(EX0+0.22,EZ0-0.05,TX0-0.22,EZ0,0,2.2,mat.nb,{sh:false});B(EX0+0.30,EZ0-0.07,TX0-0.30,EZ0-0.05,0.06,2.12,mat.nbD,{sh:false});
+    B(-3.83,EZ0-0.08,-3.47,EZ0-0.07,1.0,1.55,mat.glassD,{sh:false});{const o=new THREE.Mesh(new THREE.CircleGeometry(0.18,24,0,Math.PI),mat.glassD);o.position.set(-3.65,1.55,EZ0-0.081);o.rotation.y=Math.PI;G.add(o)}
+    B(EX0-0.03,(EZ0+EZ1)/2-0.4,EX0,(EZ0+EZ1)/2+0.4,0.7,2.1,mat.glassD,{sh:false});B(-0.55,BZ1,0.45,BZ1+0.03,0,2.1,mat.gate,{sh:false})}
+  rect(BX0,FZ,TX0,BZ1,0.01,mat.paver);rect(BX0,BZ1,BX1,9.65,0.01,mat.paver);rect(0.70,BZ1-0.62,1.70,BZ1,0.01,mat.paver);rect(0,-2.2,BX1,BZ0,0.01,mat.paver);
+  const ye=8.85;
+  [[-7.17,CZ],[-7.17,1.3],[-7.17,5.0],[-7.17,9.37],[-3.4,9.37]].forEach(p=>column(p[0],p[1],full?ye:h,0.55));   // κολόνες ως τη στέγη
+  table(-6.45,-1.5,-5.5,0.5,0.75,mat.oakD,'_');PLAN.f.pop();
+  B(1.40,BZ1-0.60,1.70,BZ1-0.30,0,full?ye+2.3:h,mat.ext);if(full)B(1.34,BZ1-0.66,1.76,BZ1-0.24,ye+2.3,ye+2.4,mat.slab);
+  carModel(-5.9,7.2,0,VECTRA());   // μπαίνει ίσια από την πόρτα του πλαϊνού δρόμου
+  if(!full)return;
+  for(let i=0;i<2;i++){const y=2.85+i*3.0,f=y+0.2,fL=f-DZ,SL=(a,b,c,d)=>B(a,b,c,d,y-0.22,f,mat.slab),SLo=(a,b,c,d)=>B(a,b,c,d,y-0.22-DZ,fL,mat.slab);
+    B(SX,BZ0,TX0,BZ1,y-0.05-DZ,fL,mat.slab);B(TX0,BZ0,BX1,BZ1,y-0.05,f,mat.slab);
+    SLo(BX0,FZ,TX0,BZ0);SLo(BX0,BZ0,SX,5.0);SL(0,-1.60,BX1,BZ0);SLo(SX-0.25,BZ1,TX0,9.65);SL(TX0,BZ1,1.85,9.65);SL(4.70,BZ1,BX1,9.65);     // μπροστά δεξιά + πλάγια, πάνω από το διαμέρισμα (στέγαστρο 1ου, μπαλκόνι 2ου), πίσω
+    B(TX0,BZ0,0.70,BZ1,f,f+2.8,mat.ext);B(0.70,BZ0,1.70,BZ1-0.60,f,f+2.8,mat.ext);B(1.70,BZ0,BX1,BZ1,f,f+2.8,mat.ext);B(SX+0.12,CZ+0.35,TX0,BZ1,fL,f+2.8,mat.ext);B(SX,CZ-0.275,TX0,CZ+0.275,f+2.45-(i?0:DZ),f+2.8-(i?0:DZ),mat.extD);B(TX0,TZ0,0,BZ0,y-0.3,f+2.8,mat.ext);
+    const R1=(a,b,c,d)=>rail(a,b,c,d,f,1.0),R0=(a,b,c,d)=>rail(a,b,c,d,fL,1.0);
+    {R0(BX0+0.03,FZ+0.03,TX0,FZ+0.03);R0(BX0+0.03,FZ+0.03,BX0+0.03,4.97);R0(BX0+0.03,4.97,SX,4.97);R0(TX0-0.03,FZ+0.03,TX0-0.03,TZ0);R1(0,-1.57,BX1-0.03,-1.57);R1(BX1-0.03,-1.57,BX1-0.03,BZ0)}   // κάγκελα μόνο στον 2ο μπροστά και πλάγια
+    R0(SX-0.22,9.62,TX0,9.62);R1(TX0,9.62,1.82,9.62);R0(SX-0.22,BZ1,SX-0.22,9.62);R1(1.82,BZ1,1.82,9.62);R1(4.73,9.62,BX1-0.03,9.62);R1(4.73,BZ1,4.73,9.62);R1(BX1-0.03,BZ1,BX1-0.03,9.62);
+    const gw=(x0,x1,z,y0,y1)=>B(x0,z-0.03,x1,z+0.03,f+y0,f+y1,mat.glassD,{sh:false}),gz=(z0,z1,x,y0,y1)=>B(x-0.03,z0,x+0.03,z1,f+y0,f+y1,mat.glassD,{sh:false});
+    gw(1.30,2.50,BZ0,i?0.05:0.9,2.2);gw(4.65,5.85,BZ0,i?0.05:0.9,2.2);
+    gw(-1.95,-1.60,TZ0,0.8,2.3);gw(-1.30,-0.95,TZ0,0.8,2.3);
+    gw(-5.9,-4.6,CZ+0.35,0.05-DZ,2.2-DZ);
+    [[2.5,2.9],[3.3,3.7],[5.6,6.0],[6.6,7.0]].forEach(q=>gz(q[0],q[1],SX+0.12,0.9-DZ,2.2-DZ));
+    [[-6.2,-5.1,0.05-DZ,2.2-DZ],[-2.6,-1.8,0.05],[-1.0,-0.2,0.9],[6.11,7.01,0.05]].forEach(q=>gw(q[0],q[1],BZ1,q[2],q[3]||2.2));gw(0.85,1.25,BZ1-0.60,1.25,1.80);gw(3.20,3.70,BZ1,1.25,1.80);
+  }
+  // στέγη: χαμηλή τετράρριχτη με γκρι κεραμίδι και φαρδύ γείσο
+  // περίγραμμα από τη δορυφορική: το γείσο υποχωρεί στο πίσω μέρος προς τον πλαϊνό δρόμο και βγαίνει σε δύο σκαλοπάτια μπροστά (κλιμακοστάσιο, δεξί μπαλκόνι)
+  [[SX-0.5,-2.2,BX1,10.15,1.9],[BX0-0.5,FZ-0.5,-2.0,5.3,1.6],[-3.5,TZ0-0.75,0.6,1.0,1.2]].forEach(q=>{const e=ye-(q[5]||0);B(q[0],q[1],q[2],q[3],e,e+0.45,mat.slab);hip(q[0]-0.05,q[1]-0.05,q[2]+(q[2]===BX1?0.02:0.05),q[3]+0.05,e+0.45,q[4],mat.roof)});
+  B(-3.6,-1.3,-3.0,-0.7,ye+0.4,ye+2.3,mat.ext);B(-3.7,-1.4,-2.9,-0.6,ye+2.3,ye+2.42,mat.slab);   // καμινάδα τζακιών: στον τοίχο σαλονιού–κλιμακοστασίου (θέση από δορυφορική)
+}
+function car(cx,cz,rot,m,L=4.15,Wd=1.74){const g=new THREE.Group(),mk=(w,h,d,mm,x,y,z)=>{const o=new THREE.Mesh(unitBox,mm);o.scale.set(w,h,d);o.position.set(x,y+h/2,z);o.castShadow=o.receiveShadow=true;g.add(o)};
+  mk(4.15,0.55,1.74,m,0,0.28,0);mk(2.25,0.52,1.56,m,-0.2,0.83,0);mk(2.29,0.36,1.60,mat.glassD,-0.2,0.89,0);mk(4.19,0.12,1.5,mat.cap,0,0.24,0);
+  [[1.3,0.8],[1.3,-0.8],[-1.35,0.8],[-1.35,-0.8]].forEach(p=>{const w=new THREE.Mesh(new THREE.CylinderGeometry(0.31,0.31,0.2,20),mat.tyre);w.rotation.x=Math.PI/2;w.position.set(p[0],0.31,p[1]);w.castShadow=true;g.add(w)});
+  g.scale.set(L/4.15,L<4?0.97:1,Wd/1.74);g.position.set(cx,0,cz);g.rotation.y=rot;G.add(g)}
+/* αμάξι από πλάγιο περίγραμμα: q = καμπύλες [x,y] ή [cx,cy,x,y], hw μισό πλάτος, παράθυρα, παρμπρίζ, φώτα */
+function carModel(cx,cz,rot,c){const g=new THREE.Group(),sh=new THREE.Shape(),add=(o,cast=true)=>{o.castShadow=cast;o.receiveShadow=true;g.add(o);return o};
+  c.q.forEach((q,i)=>!i?sh.moveTo(q[0],q[1]):q.length>2?sh.quadraticCurveTo(q[0],q[1],q[2],q[3]):sh.lineTo(q[0],q[1]));
+  const bg=new THREE.ExtrudeGeometry(sh,{depth:2*c.hw-0.10,bevelEnabled:true,bevelSize:0.05,bevelOffset:-0.05,bevelThickness:0.05,bevelSegments:3,curveSegments:10});bg.translate(0,0,-c.hw+0.05);add(new THREE.Mesh(bg,c.m));
+  const gm=carModel.gm||(carModel.gm=Object.assign(mat.glassD.clone(),{side:THREE.DoubleSide})),win=pts=>{const w=new THREE.Shape();pts.forEach((q,i)=>i?w.lineTo(q[0],q[1]):w.moveTo(q[0],q[1]));return new THREE.ShapeGeometry(w)};
+  c.win.forEach(q=>[c.hw+0.006,-c.hw-0.006].forEach(z=>{const o=add(new THREE.Mesh(win(q),gm),false);o.position.z=z}));
+  c.pane.forEach(q=>{const pg=new THREE.PlaneGeometry(2*c.hw-0.34,q[0]);pg.rotateY(q[3]>0?Math.PI/2:-Math.PI/2);const o=add(new THREE.Mesh(pg,gm),false);o.position.set(q[1],q[2],0);o.rotation.z=q[3]});
+  const bx=(w,h,d,m,x,y,z)=>{const o=add(new THREE.Mesh(unitBox,m));o.scale.set(w,h,d);o.position.set(x,y,z)};
+  c.box.forEach(q=>(q[7]?[q[6],-q[6]]:[q[6]]).forEach(z=>bx(q[0],q[1],q[2],q[3],q[4],q[5],z)));
+  [[c.wb,1],[c.wb,-1],[-c.wb,1],[-c.wb,-1]].forEach(q=>{const z=q[1]*(c.hw-0.05),w=add(new THREE.Mesh(new THREE.CylinderGeometry(c.r,c.r,0.18,22),mat.tyre));w.rotation.x=Math.PI/2;w.position.set(q[0],c.r,z);
+    const h=add(new THREE.Mesh(new THREE.CylinderGeometry(c.r*0.66,c.r*0.66,0.19,18),mat.steel),false);h.rotation.x=Math.PI/2;h.position.set(q[0],c.r,z+q[1]*0.006)});
+  g.position.set(cx,0,cz);g.rotation.y=rot;G.add(g)}
+/* Citroën C1 (2006, τρίθυρο) 3,44 × 1,63 × 1,47: κοντό καπό, ψηλή στρογγυλή καμπίνα, σχεδόν κάθετη πλάτη */
+const C1=()=>({m:mat.carR,hw:0.81,wb:1.17,r:0.285,
+  q:[[-1.64,0.22],[-1.72,0.24,-1.71,0.50],[-1.68,0.98],[-1.60,1.36,-1.34,1.43],[-0.55,1.50,0.12,1.45],[0.36,1.42,0.50,1.30],[1.04,0.95],[1.45,0.86,1.60,0.72],[1.73,0.60,1.71,0.36],[1.70,0.23,1.60,0.22],[-1.64,0.22]],
+  win:[[[0.92,0.97],[0.42,1.30],[0.10,1.37],[-0.28,1.38],[-0.28,0.97]],[[-0.38,0.97],[-0.38,1.38],[-1.18,1.35],[-1.46,1.21],[-1.56,0.99]]],
+  pane:[[0.58,0.778,1.133,0.995],[0.34,-1.652,1.19,-0.21]],
+  box:[[0.05,0.20,1.05,mat.black,1.70,0.40,0],[0.20,0.11,0.30,mat.white,1.55,0.76,0.52,1],[0.05,0.30,0.13,mat.labD,-1.68,1.12,0.70,1]]});
+/* Opel Vectra B (σεντάν) 4,48 × 1,71 × 1,42: χαμηλό μακρύ καπό, τρεις όγκοι, κοντό πορτμπαγκάζ */
+const VECTRA=()=>({m:mat.car,hw:0.855,wb:1.32,r:0.31,
+  q:[[-2.12,0.24],[-2.24,0.26,-2.23,0.55],[-2.20,0.86],[-2.16,0.96,-2.00,0.97],[-1.45,1.00],[-1.05,1.34,-0.70,1.39],[-0.20,1.43,0.28,1.39],[0.42,1.36,0.50,1.30],[1.06,0.99],[1.70,0.90,2.00,0.78],[2.24,0.68,2.23,0.42],[2.22,0.25,2.10,0.24],[-2.12,0.24]],
+  win:[[[0.96,1.01],[0.46,1.30],[0.25,1.35],[-0.20,1.36],[-0.20,1.01]],[[-0.28,1.01],[-0.28,1.36],[-0.72,1.35],[-1.02,1.27],[-1.32,1.02]]],
+  pane:[[0.60,0.79,1.155,1.065],[0.50,-1.22,1.20,-0.89]],
+  box:[[0.05,0.16,0.70,mat.black,2.21,0.66,0],[0.14,0.12,0.42,mat.white,2.14,0.68,0.56,1],[0.05,0.14,0.36,mat.labD,-2.20,0.80,0.60,1],[0.05,0.10,1.30,mat.black,2.21,0.36,0]]});
+/* λαμπραντόρ, όρθιο */
+function dog(cx,cz,rot){const g=new THREE.Group(),mk=(w,h,d,x,y,z,m=mat.lab,rz=0)=>{const o=new THREE.Mesh(unitBox,m);o.scale.set(w,h,d);o.position.set(x,y+h/2,z);o.rotation.z=rz;o.castShadow=o.receiveShadow=true;g.add(o)};
+  mk(0.72,0.27,0.26,0,0.33,0);mk(0.26,0.25,0.22,0.36,0.42,0);mk(0.22,0.20,0.20,0.50,0.56,0);mk(0.16,0.10,0.12,0.66,0.57,0);mk(0.04,0.04,0.06,0.74,0.62,0,mat.labD);
+  mk(0.05,0.13,0.03,0.46,0.60,0.11,mat.lab,0.2);mk(0.05,0.13,0.03,0.46,0.60,-0.11,mat.lab,0.2);mk(0.03,0.03,0.03,0.60,0.70,0.07,mat.labD);mk(0.03,0.03,0.03,0.60,0.70,-0.07,mat.labD);
+  [[0.27,0.09],[0.27,-0.09],[-0.28,0.09],[-0.28,-0.09]].forEach(q=>mk(0.085,0.34,0.085,q[0],0,q[1]));mk(0.30,0.055,0.055,-0.47,0.50,0,mat.lab,-0.5);
+  g.position.set(cx,0,cz);g.rotation.y=rot;G.add(g)}
+
+/* ───────────────────────── Οικόπεδο ───────────────────────── */
+function fence(x1,z1,x2,z2,o={}){const L=Math.hypot(x2-x1,z2-z1),b=o.base||0.75;RB(x1,z1,x2,z2,0.2,0,b,mat.concT);
+  rail(x1,z1,x2,z2,b,0.85);const n=Math.max(1,Math.round(L/2.8));for(let i=0;i<=n;i++){if((!i&&o.e0===0)||(i===n&&o.e1===0))continue;const x=x1+(x2-x1)*i/n,z=z1+(z2-z1)*i/n;B(x-0.14,z-0.14,x+0.14,z+0.14,0,b+0.95,mat.concT)}}
+function tree(x,z,s=1,k=0){cyl(x,z,0.16*s,0,2.1*s,mat.trunk,10,0.11*s);
+  [[0,3.0,0,1.35],[0.8,2.6,0.35,0.95],[-0.7,2.7,-0.35,1.0],[0.1,3.7,-0.2,0.9],[-0.2,2.4,0.7,0.8]].forEach((q,i)=>{const o=new THREE.Mesh(blob,mat.leaf[(i+k)%3]);o.scale.setScalar(q[3]*s);o.position.set(x+q[0]*s,q[1]*s,z+q[2]*s);o.rotation.y=i*1.7+k;o.castShadow=o.receiveShadow=true;G.add(o)})}
+function fir(x,z,s=1){cyl(x,z,0.14*s,0,1.0*s,mat.trunk,8);[[1.5,2.0,0.7],[1.2,1.8,1.7],[0.9,1.6,2.7],[0.55,1.4,3.7]].forEach(q=>{const o=new THREE.Mesh(new THREE.ConeGeometry(q[0]*s,q[1]*s,12),mat.fir);o.position.set(x,(q[2]+q[1]/2)*s,z);o.castShadow=o.receiveShadow=true;G.add(o)})}
+function shrub(x,z,s=1,h=1){[[0,0.55,0,0.7],[0.5,0.45,0.2,0.5],[-0.45,0.5,-0.15,0.55]].forEach((q,i)=>{const o=new THREE.Mesh(blob,i?mat.shrub:mat.leaf[1]);o.scale.set(q[3]*s,q[3]*s*h,q[3]*s);o.position.set(x+q[0]*s,q[1]*s*h,z+q[2]*s);o.castShadow=o.receiveShadow=true;G.add(o)})}
+const GA=-5.2,GB=-3.6,GD=0.95;                          // αυλόπορτα: άκρες ανοίγματος, βάθος εσοχής
+function site(){
+  const cx0=-13.2,cz0=zFence(-13.2);                  // γωνία οικοπέδου: Μεγ. Αλεξάνδρου × πλαϊνός δρόμος
+  rect(-90,-90,90,110,-0.06,mat.field);
+  // Μεγάλου Αλεξάνδρου (άσφαλτος), πεζοδρόμιο, πλαϊνός χωματόδρομος, χωματόδρομος πίσω
+  poly([[-90,zKerb(-90)-7.5],[90,zKerb(90)-7.5],[90,zKerb(90)],[-90,zKerb(-90)]],-0.03,mat.asph);
+  poly([[cx0-5.5,zKerb(cx0-5.5)],[40,zKerb(40)],[40,zFence(40)],[cx0-5.5,zFence(cx0-5.5)]],-0.01,mat.concT);
+  RB(cx0-5.5,zKerb(cx0-5.5),40,zKerb(40),0.15,-0.03,0.09,mat.conc,false);
+  poly([[cx0-5.3,zKerb(cx0-5.3)],[cx0-0.25,cz0-2.4],[xLeft(ZR+4)-0.25,ZR+4],[xLeft(ZR+4)-5.6,ZR+4]],-0.02,mat.dirt);
+  poly([[xLeft(ZR+4)-5.6,ZR+0.4],[26,ZR+0.4],[26,ZR+4.6],[xLeft(ZR+4)-5.6,ZR+4.6]],-0.025,mat.dirt);
+  // γκαζόν μέσα στη μάντρα
+  poly([[cx0,cz0],[BX1,zFence(BX1)],[BX1,9.65],[xRight(ZR),ZR],[xLeft(ZR),ZR]],-0.005,mat.grass);
+  // μάντρα πρόσοψης: πεζή είσοδος δεξιά από τον πύργο, γκρι συρόμενη καγκελόπορτα ως τον γείτονα
+  const ff=(a,b,o)=>fence(a,zFence(a),b,zFence(b),o);
+  ff(cx0,GA);ff(GB,3.15);B(BX1-0.14,zFence(BX1)-0.14,BX1+0.14,zFence(BX1)+0.14,0,1.75,mat.concT);{const za=zFence(GA)+GD,zb=zFence(GB)+GD,m=(GA+GB)/2,zm=(za+zb)/2;   // αυλόπορτα σε εσοχή, δίφυλλη
+    RB(GA,zFence(GA),GA,za,0.2,0,1.05,mat.concT);RB(GB,zFence(GB),GB,zb,0.2,0,1.05,mat.concT);
+    RB(GA+0.1,za,m-0.012,zm,0.05,0.14,1.7,mat.gate);RB(m+0.012,zm,GB-0.1,zb,0.05,0.14,1.7,mat.gate);
+    B(GA-0.1,za-0.06,GA+0.1,za+0.06,0,1.75,mat.gate);B(GB-0.1,zb-0.06,GB+0.1,zb+0.06,0,1.75,mat.gate);
+    B(GA+0.1,zFence(GA)-0.1,GB-0.1,zb+0.25,0,0.12,mat.concT)}
+  RB(3.15,zFence(3.15),BX1,zFence(BX1),0.06,0.08,1.62,mat.gate);
+  poly([[GA,zFence(GA)+GD],[GB,zFence(GB)+GD],[GB,-2.3],[GA,-2.3]],0.008,mat.paver);         // διάδρομος εισόδου
+  poly([[3.15,zFence(3.15)],[BX1,zFence(BX1)],[BX1,-2.2],[3.15,-2.2]],0.006,mat.concT);                  // ράμπα αυτοκινήτου
+  poly([[3.15,zKerb(3.15)],[BX1,zKerb(BX1)],[BX1,zFence(BX1)],[3.15,zFence(3.15)]],0.0,mat.concT);
+  // παρτέρι με θάμνους στη μάντρα, δέντρο μπροστά από το διαμέρισμα, κυπαρισσάκι στον πύργο, έλατο στη γωνία
+  [[-12.0,0.9],[-10.4,1.0],[-8.9,0.9],[-7.3,1.0],[-5.8,0.9],[-2.9,1.0],[-1.5,0.9],[2.4,1.0]].forEach(q=>shrub(q[0],zFence(q[0])+0.75,q[1],1.1));
+  tree(1.5,-3.3,0.62,1);fir(-1.8,-3.6,0.55);fir(-12.0,cz0+2.0,1.05);tree(-11.3,0.2,0.5,2);tree(-11.0,4.4,0.5,0);
+  // μάντρα προς τον πλαϊνό δρόμο με την είσοδο του αυτοκινήτου, πίσω μάντρα, όριο με τον γείτονα
+  fence(cx0,cz0,xLeft(6.4),6.4);RB(xLeft(6.4),6.4,xLeft(9.8),9.8,0.06,0.08,1.62,mat.gate);fence(xLeft(9.8),9.8,xLeft(ZR),ZR);
+  fence(xLeft(ZR),ZR,xRight(ZR),ZR);fence(BX1,zFence(BX1),BX1,-2.0,{e0:0});fence(xRight(ZR),ZR,BX1+0.1,full?11.4:9.65);
+  poly([[xLeft(6.4)+0.1,6.4],[BX0,6.0],[BX0,9.65],[xLeft(9.8)+0.1,9.8]],0.004,mat.concT);
+  carModel(xLeft(15)-2.3,15,Math.PI/2-0.088,C1());dog(1.5,14.5,-0.7);   // Citroën C1 στον χωματόδρομο, λαμπραντόρ στην αυλή
+  // κήπος: μεγάλο δέντρο στο πλάι, δέντρα περιμετρικά, πηγάδι, σκυλόσπιτο σε περίφραξη
+  tree(-8.3,12.6,1.15,0);[[19.0,0.6],[23.6,0.7],[27.3,0.62]].forEach((q,i)=>tree(xLeft(q[0])+1.3,q[0],q[1],i));
+  tree(-8.6,30.0,0.7,1);tree(-2.6,29.4,1.1,2);tree(4.6,30.1,0.75,0);tree(9.6,30.0,0.7,1);
+  cyl(-6.2,26.9,0.78,0,0.75,mat.concT,28);cyl(-6.2,26.9,0.62,0.74,0.76,mat.water,28);B(-7.1,26.83,-5.3,26.97,0.76,0.82,mat.oakD);
+  const d=[6.3,21.7,9.1,25.0];B(d[0],d[1],d[2],d[3],0,0.08,mat.concT);
+  [[d[0],d[1]],[d[2],d[1]],[d[0],d[3]],[d[2],d[3]]].forEach(p=>B(p[0]-0.03,p[1]-0.03,p[0]+0.03,p[1]+0.03,0,2.0,mat.metal));
+  rail(d[0],d[1],d[2],d[1],0.08,1.9);rail(d[0],d[3],d[2],d[3],0.08,1.9);rail(d[0],d[1],d[0],d[3],0.08,1.9);rail(d[2],d[1],d[2],d[3],0.08,1.9);
+  B(d[0]-0.15,d[1]-0.15,d[2]+0.15,d[3]+0.15,2.0,2.06,mat.sheet);hip(d[0]-0.2,d[1]-0.2,d[2]+0.2,d[3]+0.2,2.06,0.6,mat.roof);
+  B(7.6,23.4,8.7,24.6,0.08,0.78,mat.oak);
+  hip(7.5,23.3,8.8,24.7,0.78,0.5,mat.roof);
+  // γειτονική πολυκατοικία, κολλητά στη μεσοτοιχία
+  const nh=full?9.3:0.25;B(BX1,-2.0,18.0,11.5,0,nh,mat.nb);if(full){B(BX1,-2.6,18.4,12.0,nh,nh+0.25,mat.nbD);}
+  else B(BX1,-2.0,18.0,11.5,nh,nh+0.012,mat.cap,{sh:false});
+}
+
+/* ───────────────────────── Σύνθεση ───────────────────────── */
+function build(){
+  scene.remove(G);G.traverse(o=>{if(o.geometry&&o.geometry!==unitBox&&o.geometry!==blob)o.geometry.dispose()});
+  G=new THREE.Group();scene.add(G);PLAN.walls.length=PLAN.ops.length=PLAN.f.length=0;seed=11;
+  site();apartment();building();
+  inL.forEach(l=>l.intensity=full?0.55:0);
+}
+const VIEWS={bld:[[-24,13,-24],[-1,4,3],1,0],apt:[[11.8,11.5,16.5],[3.6,0.3,4.0],0,1],top:[[3.68,17.5,3.95],[3.68,0,3.9],0,1],in:[[6.6,1.6,7.25],[4.9,1.0,2.8],1,0],
+  garden:[[10,7.5,29],[0,2.2,8],1,0],street:[[-7,5.5,-25],[-0.5,3.2,2],1,0],side:[[-31,8,14],[-3,3,6],1,0],lot:[[-30,36,44],[-1.5,0,11],1,0]};
+let fly=null;
+function setView(v,instant){view=v;const q=VIEWS[v];document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  const nf=!!q[2],nl=!!q[3];if(nf!==full||nl!==low){full=nf;low=nl;sync();build()}
+  const p=new THREE.Vector3(...q[0]),t=new THREE.Vector3(...q[1]);
+  if(instant){cam.position.copy(p);ctl.target.copy(t);ctl.update()}else fly={p0:cam.position.clone(),t0:ctl.target.clone(),p,t,k:0}}
+function sync(){}
+function setSun(){
+  const dec=[23.44,0,-23.44][season]*Math.PI/180,lat=39.62*Math.PI/180,h=(hour-[13.6,12.6,12.5][season])*15*Math.PI/180; // ώρα Ελλάδας → ηλιακή
+  let el=Math.asin(Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(h));
+  const az=Math.atan2(Math.sin(h),Math.cos(h)*Math.sin(lat)-Math.tan(dec)*Math.cos(lat))+Math.PI;
+  const day=THREE.MathUtils.clamp((el*180/Math.PI+4)/14,0,1);el=Math.max(el,0.07);
+  const hx=NORTH[0]*Math.cos(az)+EAST[0]*Math.sin(az),hz=NORTH[1]*Math.cos(az)+EAST[1]*Math.sin(az);
+  sunL.position.set(sunL.target.position.x+hx*Math.cos(el)*80,Math.sin(el)*80,sunL.target.position.z+hz*Math.cos(el)*80);
+  const warm=1-THREE.MathUtils.clamp(el/0.6,0,1);
+  sunL.color.setRGB(1,0.96-0.22*warm,0.88-0.42*warm);sunL.intensity=0.85*day*(1-0.25*warm);hemi.intensity=0.10+0.20*day;
+  const sky=new THREE.Color(0xbcd3e6).lerp(new THREE.Color(0xf2c9a0),warm*0.8).lerp(new THREE.Color(0x232a3a),1-day);
+  scene.background=sky;scene.fog=new THREE.Fog(sky,90,260);
+  hrOut.textContent=String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.round((hour%1)*60)).padStart(2,'0');
+}
+
+/* ───────────────────────── Κάτοψη 2D ───────────────────────── */
+function drawPlan(){
+  const fz=innerWidth<820?2.1:1,L=LAY[lay],s=100,ox=1.35,oz=1.25,X=v=>((v+ox)*s).toFixed(1),Z=v=>((v+oz)*s).toFixed(1),e=[];
+  const r=(x0,z0,x1,z1,a)=>`<rect x="${X(Math.min(x0,x1))}" y="${Z(Math.min(z0,z1))}" width="${(Math.abs(x1-x0)*s).toFixed(1)}" height="${(Math.abs(z1-z0)*s).toFixed(1)}" ${a}/>`;
+  const bs=(f,t)=>f.d==='N'?[f.x0,f.z0,f.x1,f.z0+t]:f.d==='S'?[f.x0,f.z1-t,f.x1,f.z1]:f.d==='W'?[f.x0,f.z0,f.x0+t,f.z1]:[f.x1-t,f.z0,f.x1,f.z1];
+  const ln='stroke="#8c8175" stroke-width="1.2"',st='fill="#fffdf8" '+ln;
+  L.rooms.forEach(q=>q[3].forEach(k=>e.push(r(k[0],k[1],k[2],k[3],`fill="${q[4]}"`))));
+  e.push(r(-T,NZ+T,NX-T,D+T,'fill="url(#hat)" stroke="#b9ad9c" stroke-width="1"'),r(-3.0,-T,-T,NZ,'fill="url(#hat)" stroke="#b9ad9c" stroke-width="1"'));
+  PLAN.f.forEach(f=>{const cx=(f.x0+f.x1)/2,cz=(f.z0+f.z1)/2,hor=f.d==='N'||f.d==='S';
+    if(f.k==='_')return;
+    if(f.k==='rug')e.push(r(f.x0,f.z0,f.x1,f.z1,'fill="#eadfcb" stroke="#cdbfa8" stroke-width="1" stroke-dasharray="5 4"'));
+    else if(f.k==='plant')e.push(`<circle cx="${X(cx)}" cy="${Z(cz)}" r="14" fill="#cfdcc0" stroke="#7d9468" stroke-width="1.2"/>`);
+    else if(f.k==='wc'){const b=bs(f,0.18);e.push(r(b[0],b[1],b[2],b[3],st),`<ellipse cx="${X(hor?cx:(f.d==='W'?cx+0.09:cx-0.09))}" cy="${Z(hor?(f.d==='N'?cz+0.09:cz-0.09):cz)}" rx="${hor?17:23}" ry="${hor?23:17}" ${st}/>`)}
+    else if(f.k==='vanity')e.push(r(f.x0,f.z0,f.x1,f.z1,st),`<ellipse cx="${X(cx)}" cy="${Z(cz)}" rx="${hor?22:14}" ry="${hor?14:22}" fill="none" ${ln}/>`);
+    else if(f.k==='shower')e.push(r(f.x0,f.z0,f.x1,f.z1,'fill="#eef3f2" '+ln),`<path d="M${X(f.x0)} ${Z(f.z0)}L${X(f.x1)} ${Z(f.z1)}M${X(f.x1)} ${Z(f.z0)}L${X(f.x0)} ${Z(f.z1)}" stroke="#b7c3c1" stroke-width="1"/>`);
+    else if(f.k==='sink'||f.k==='hob')e.push(r(f.x0,f.z0,f.x1,f.z1,'fill="none" stroke="#8c8175" stroke-width="1" rx="4"'));
+    else if(f.k==='bed'){e.push(r(f.x0,f.z0,f.x1,f.z1,st));const wd=hor?f.x1-f.x0:f.z1-f.z0,n=wd>1.2?2:1,p=(wd-0.16)/n,b=bs(f,0.5),q=bs(f,0.8);
+      for(let i=0;i<n;i++)e.push(hor?r(f.x0+0.08+i*p+0.03,b[1]+0.07,f.x0+0.08+(i+1)*p-0.03,b[3]-0.07,'fill="none" stroke="#8c8175" stroke-width="1" rx="6"'):r(b[0]+0.07,f.z0+0.08+i*p+0.03,b[2]-0.07,f.z0+0.08+(i+1)*p-0.03,'fill="none" stroke="#8c8175" stroke-width="1" rx="6"'));
+      e.push(hor?`<path d="M${X(f.x0)} ${Z(f.d==='N'?q[3]:q[1])}H${X(f.x1)}" stroke="#8c8175" stroke-width="1"/>`:`<path d="M${X(f.d==='W'?q[2]:q[0])} ${Z(f.z0)}V${Z(f.z1)}" stroke="#8c8175" stroke-width="1"/>`)}
+    else if(f.k==='sofa'||f.k==='arm'){const b=bs(f,0.2);e.push(r(f.x0,f.z0,f.x1,f.z1,(f.k==='arm'?'fill="#f1ddd0" ':'fill="#e9ece4" ')+ln+' rx="5"'),r(b[0],b[1],b[2],b[3],(f.k==='arm'?'fill="#dcb9a4" ':'fill="#c9cfc2" ')+ln+' rx="3"'))}
+    else if(f.k==='tv'){const b=bs(f,0.07);e.push(r(f.x0,f.z0,f.x1,f.z1,st),r(b[0],b[1],b[2],b[3],'fill="#2b2622"'))}
+    else if(f.k==='rtable')e.push(`<circle cx="${X(cx)}" cy="${Z(cz)}" r="${((f.x1-f.x0)/2*s).toFixed(1)}" ${st}/>`);
+    else if(f.k==='ward'||f.k==='shoe'||f.k==='shelf')e.push(r(f.x0,f.z0,f.x1,f.z1,'fill="#e8dfd0" '+ln),`<path d="M${X(f.x0)} ${Z(f.z0)}L${X(f.x1)} ${Z(f.z1)}" stroke="#b3a696" stroke-width="1"/>`);
+    else if(f.k==='counter'||f.k==='fridge'||f.k==='wm')e.push(r(f.x0,f.z0,f.x1,f.z1,'fill="#ddd6c9" '+ln),f.k==='counter'?'':`<path d="M${X(f.x0)} ${Z(f.z1)}L${X(f.x1)} ${Z(f.z0)}" stroke="#b3a696" stroke-width="1"/>`);
+    else e.push(r(f.x0,f.z0,f.x1,f.z1,st+' rx="3"'))});
+  PLAN.walls.forEach(w=>e.push(r(w[0],w[1],w[2],w[3],`fill="${w[4]?'#1f1b18':'#3a342f'}"`)));
+  PLAN.ops.forEach(o=>{const m=(o.p0+o.p1)/2,H=o.ax==='x';
+    const li=(a,b,p,a2)=>H?`<path d="M${X(a)} ${Z(p)}H${X(b)}" ${a2}/>`:`<path d="M${X(p)} ${Z(a)}V${Z(b)}" ${a2}/>`;
+    if(o.t==='win'||o.t==='gdoor')e.push(H?r(o.a,o.p0,o.b,o.p1,'fill="#fff" stroke="#3a342f" stroke-width="1"'):r(o.p0,o.a,o.p1,o.b,'fill="#fff" stroke="#3a342f" stroke-width="1"'),li(o.a,o.b,m,'stroke="#5b8aa0" stroke-width="2.5"'));
+    if(o.t==='gdoor')e.push(`<path d="M${X(o.b)} ${Z(o.p0)}V${Z(o.p0-0.9)}A90 90 0 0 0 ${X(o.a)} ${Z(o.p0)}" fill="none" stroke="#8c8175" stroke-width="1"/>`);
+    if(o.t==='door')e.push(r(o.p0,o.a,o.p1,o.b,'fill="#fff"'),`<path d="M${X(o.p1)} ${Z(o.b)}H${X(o.p1+0.9)}A90 90 0 0 0 ${X(o.p1)} ${Z(o.a)}" fill="none" stroke="#8c8175" stroke-width="1"/>`);
+    if(o.t==='slide'){const p=o.side>0?o.p1+0.04:o.p0-0.04,w=o.b-o.a;e.push(H?r(o.a,o.p0,o.b,o.p1,'fill="#fff"'):r(o.p0,o.a,o.p1,o.b,'fill="#fff"'),li(o.a+o.dir*w*0.62,o.b+o.dir*w*0.62,p,'stroke="#8a5a3c" stroke-width="4"'))}});
+  L.rooms.forEach(q=>e.push(`<text x="${X(q[5])}" y="${Z(q[6])}" text-anchor="middle" font-size="14" font-weight="600" fill="#2b2622" paint-order="stroke" stroke="${q[4]}" stroke-width="5">${q[0]}</text><text x="${X(q[5])}" y="${(+Z(q[6]))+18*fz}" text-anchor="middle" font-size="12.5" fill="#6f655b" paint-order="stroke" stroke="${q[4]}" stroke-width="5">${q[2].toFixed(1).replace('.',',')} m²</text>`));
+  e.push(`<text x="${X(0.85)}" y="${Z(6.35)}" text-anchor="middle" font-size="12" fill="#9a8f83">Λεβητοστάσιο</text><text x="${X(-1.6)}" y="${Z(2.2)}" text-anchor="middle" font-size="12" fill="#9a8f83">Κλιμακοστάσιο</text>`);
+  const dim=(x0,z0,x1,z1,t,dx,dy)=>`<path d="M${X(x0)} ${Z(z0)}L${X(x1)} ${Z(z1)}" stroke="#8a5a3c" stroke-width="1" marker-start="url(#tk)" marker-end="url(#tk)"/><text x="${(+X((x0+x1)/2))+dx}" y="${(+Z((z0+z1)/2))+dy}" text-anchor="middle" font-size="12.5" fill="#8a5a3c">${t}</text>`;
+  e.push(dim(0,-0.55,W,-0.55,'7,35',0,-7),dim(W+0.55,0,W+0.55,D,'7,65',22,4),dim(NX,D+0.55,W,D+0.55,'5,40',0,16));
+  e.push(`<text x="${X(3.67)}" y="${Z(-0.9)}" text-anchor="middle" font-size="12" letter-spacing="2" fill="#9a8f83">ΜΕΓΑΛΟΥ ΑΛΕΞΑΝΔΡΟΥ</text><text x="${X(4.6)}" y="${Z(D+1.0)}" text-anchor="middle" font-size="12" letter-spacing="2" fill="#9a8f83">ΚΗΠΟΣ</text>`);
+  const na=Math.atan2(NORTH[0],-NORTH[1])*180/Math.PI;
+  e.push(`<g transform="translate(${X(-2.1)},${Z(7.0)}) rotate(${na.toFixed(1)})"><circle r="26" fill="none" stroke="#b9ad9c"/><path d="M0 -22L7 10L0 4L-7 10Z" fill="#2b2622"/><text y="-30" text-anchor="middle" font-size="12" fill="#2b2622">Β</text></g>`);
+  const svg=`<svg viewBox="0 0 ${((W+ox+1.25+1.9)*s)|0} ${((D+oz+1.3)*s)|0}" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI,system-ui,sans-serif" role="img" aria-label="Κάτοψη ισογείου διαμερίσματος">
+   <defs><pattern id="hat" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#ece5d9"/><path d="M0 0V9" stroke="#d3c8b8" stroke-width="2"/></pattern>
+   <marker id="tk" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M4 0V8" stroke="#8a5a3c" stroke-width="1"/></marker></defs><g transform="translate(${1.9*s},0)">${e.join('').replace(/font-size="([\d.]+)"/g,(m,v)=>`font-size="${(v*fz).toFixed(1)}"`)}</g></svg>`;
+  const tot=L.rooms.reduce((a,q)=>a+q[2],0),fm=v=>v.toFixed(1).replace('.',',');
+  document.getElementById('plan').innerHTML=`<div class="wrap">${svg}</div>`;
+  const pc=k=>L.notes.filter(n=>n.startsWith('<b>'+k)).map(n=>`<li>${n}</li>`).join('');
+  document.getElementById('infoBody').innerHTML=`<p class="lead">${L.t}</p><p>${L.h}.</p>
+   <h2>Χώροι</h2><table>${L.rooms.map(q=>`<tr><td>${q[0]} <span class="note">${q[1]}</span></td><td>${fm(q[2])} m²</td></tr>`).join('')}<tr><td><b>Σύνολο</b></td><td><b>${fm(tot)} m²</b></td></tr></table>
+   <h2>Τα καλά</h2><ul class="pc">${pc('+')}</ul>
+   <h2>Τα δύσκολα</h2><ul class="pc">${pc('−')}</ul>
+   <h2>Έπιπλα</h2><p class="note">${L.ikea}</p>`;
+}
+
+/* ───────────────────────── Χειρισμός ───────────────────────── */
+const $=id=>document.getElementById(id),hrOut=$('hrOut');
+const press=(sel,b)=>document.querySelectorAll(sel).forEach(x=>x.setAttribute('aria-pressed',x===b));
+function setLay(){$('desc').innerHTML='<b>'+LAY[lay].t.slice(3)+'</b>'+LAY[lay].h;build();drawPlan();hud()}
+document.querySelectorAll('#lays button').forEach(b=>b.onclick=()=>{lay=b.dataset.l;press('#lays button',b);setLay()});
+document.querySelectorAll('[data-tb]').forEach(b=>b.onclick=()=>{roundT=b.dataset.tb==='1';press('[data-tb]',b);setLay()});
+$('hr').oninput=e=>{hour=+e.target.value;setSun()};
+document.querySelectorAll('#sun [data-s]').forEach(b=>b.onclick=()=>{season=+b.dataset.s;press('#sun [data-s]',b);setSun()});
+/* τρεις όψεις: όλο το κτίριο, το διαμέρισμα σε 3D, η κάτοψή του */
+const tabs={bld:$('tB'),apt:$('t3d'),plan:$('t2d')},planEl=$('plan');
+function setMode(m,instant){const p=m==='plan';planEl.classList.toggle('on',p);document.body.classList.toggle('plan',p);document.body.classList.toggle('bld',m==='bld');
+  for(const k in tabs)tabs[k].setAttribute('aria-pressed',k===m);if(!p)setView(m,instant);hud()}
+for(const k in tabs)tabs[k].onclick=()=>setMode(k);
+const sheets={opt:$('sheet'),info:$('info')},sb={opt:$('bOpt'),info:$('bInfo')};
+function openSheet(k){for(const n in sheets){const on=n===k&&!sheets[n].classList.contains('on');sheets[n].classList.toggle('on',on);sb[n].setAttribute('aria-pressed',on)}}
+for(const k in sb)sb[k].onclick=()=>openSheet(k);
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>openSheet(false));
+function zoom(k){fly=null;const d=cam.position.clone().sub(ctl.target),l=THREE.MathUtils.clamp(d.length()*k,ctl.minDistance,ctl.maxDistance);cam.position.copy(ctl.target).add(d.setLength(l))}
+$('zIn').onclick=()=>zoom(0.8);$('zOut').onclick=()=>zoom(1.25);
+function hud(){document.documentElement.style.setProperty('--hud',$('hudTop').offsetHeight+'px')}
+$('hintT').textContent=PHONE?'Γύρνα το σπίτι με το δάχτυλο':'Γύρνα το σπίτι με το ποντίκι';
+$('hintB').textContent=PHONE?'Ένα δάχτυλο γυρίζει, δύο δάχτυλα πλησιάζουν ή μετακινούν.':'Σύρε για να γυρίσεις, ροδέλα για να πλησιάσεις.';
+const hideHint=()=>{$('hint').style.display='none'};setTimeout(hideHint,7000);
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?58:42;cam.updateProjectionMatrix()}
+addEventListener('resize',()=>{resize();hud();drawPlan()});
+function loop(){requestAnimationFrame(loop);
+  if(fly){fly.k=Math.min(1,fly.k+0.03);const k=fly.k<0.5?4*fly.k**3:1-(-2*fly.k+2)**3/2;cam.position.lerpVectors(fly.p0,fly.p,k);ctl.target.lerpVectors(fly.t0,fly.t,k);if(fly.k>=1)fly=null}
+  ctl.update();R.render(scene,cam)}
+canvas.addEventListener('pointerdown',()=>{fly=null;hideHint();if(innerWidth<=820)openSheet(false)});
+setLay();setSun();resize();setMode('apt',true);if(innerWidth>1100)openSheet('info');loop();
+if(location.hash==='#plan')setMode('plan');
+</script>
+</body>
+</html>
