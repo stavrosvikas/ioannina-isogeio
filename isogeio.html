@@ -73,7 +73,7 @@ body.plan #zoom,body.plan #hint,body.plan .only3d{display:none}
   .sheet{top:auto;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));width:auto;max-height:calc(100% - var(--hud) - 96px);border-radius:18px}
   #zoom{top:auto;bottom:calc(84px + env(safe-area-inset-bottom));transform:none}
   .brand{display:none}#top>button{flex:1 1 0}}
-body.bld #lays,body.bld #desc{display:none}
+body.bld #lays,body.bld #desc,body.bld #bInfo,body.bld .noBld{display:none}
 .sheet{bottom:86px;max-height:calc(100% - 106px)}
 @media(max-width:820px){.sheet{bottom:calc(76px + env(safe-area-inset-bottom));max-height:calc(100% - var(--hud) - 96px)}}
 </style>
@@ -95,8 +95,8 @@ body.bld #lays,body.bld #desc{display:none}
   <div id="hint"><b id="hintT"></b><span id="hintB"></span></div>
   <div class="sheet" id="sheet" role="dialog" aria-label="Επιλογές">
     <header><b>Επιλογές</b><button data-close>Κλείσιμο</button></header>
-    <h3>Τραπέζι</h3>
-    <div class="seg" id="oTable"><button data-tb="0" aria-pressed="true">Ορθογώνιο</button><button data-tb="1" aria-pressed="false">Στρογγυλό</button></div>
+    <div class="noBld"><h3>Τραπέζι</h3>
+    <div class="seg" id="oTable"><button data-tb="0" aria-pressed="true">Ορθογώνιο</button><button data-tb="1" aria-pressed="false">Στρογγυλό</button></div></div>
     <div class="only3d">
     <h3>Ήλιος</h3>
     <div class="row"><label for="hr">Ώρα</label><output id="hrOut">16:00</output></div>
@@ -632,7 +632,7 @@ $('hr').oninput=e=>{hour=+e.target.value;setSun()};
 document.querySelectorAll('#sun [data-s]').forEach(b=>b.onclick=()=>{season=+b.dataset.s;press('#sun [data-s]',b);setSun()});
 /* τρεις όψεις: όλο το κτίριο, το διαμέρισμα σε 3D, η κάτοψή του */
 const tabs={bld:$('tB'),apt:$('t3d'),plan:$('t2d')},planEl=$('plan');
-function setMode(m,instant){const p=m==='plan';planEl.classList.toggle('on',p);document.body.classList.toggle('plan',p);document.body.classList.toggle('bld',m==='bld');
+function setMode(m,instant){const p=m==='plan';planEl.classList.toggle('on',p);document.body.classList.toggle('plan',p);document.body.classList.toggle('bld',m==='bld');if(m==='bld'){document.getElementById('info').classList.remove('on');document.getElementById('bInfo').setAttribute('aria-pressed',false)}
   for(const k in tabs)tabs[k].setAttribute('aria-pressed',k===m);if(!p)setView(m,instant);hud()}
 for(const k in tabs)tabs[k].onclick=()=>setMode(k);
 const sheets={opt:$('sheet'),info:$('info')},sb={opt:$('bOpt'),info:$('bInfo')};
